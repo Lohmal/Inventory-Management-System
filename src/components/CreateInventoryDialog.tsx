@@ -25,12 +25,11 @@ const CreateInventoryDialog = ({ mode = "create", inventoryId, defaultValues }: 
   const [open, setOpen] = useState(false);
 
   const handleSubmit = async (formData: FormData) => {
-    const res: any =
-      mode === "edit" && inventoryId
-        ? await updateInventory(formData, inventoryId)
-        : await createInventory(formData);
+    const res = mode === "edit" && inventoryId
+      ? await updateInventory(formData, inventoryId)
+      : await createInventory(formData);
 
-    if (res?.error) {
+    if (res && "error" in res) {
       toast({ title: res.error });
     } else {
       toast({ title: mode === "edit" ? "Inventory updated" : "Inventory created" });

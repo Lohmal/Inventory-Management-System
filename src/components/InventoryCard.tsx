@@ -30,8 +30,8 @@ type Props = {
 
 const InventoryCard = ({ inventory }: Props) => {
   const handleDelete = async () => {
-    const res: any = await deleteInventory(inventory.id);
-    if (res?.error) toast({ title: res.error });
+    const res = await deleteInventory(inventory.id);
+    if (res && "error" in res) toast({ title: res.error });
   };
 
   return (

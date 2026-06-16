@@ -10,11 +10,6 @@ export const loginSignup = async (formData: FormData, isLogin: boolean) => {
   const email = formData.get("email") as string;
   const password = formData.get("password") as string;
 
-  const user = await db.user.findUnique({
-    where: { email },
-    select: { isAdmin: true },
-  });
-
   const res = await signIn("credentials", {
     name,
     email,
@@ -94,7 +89,7 @@ export const deleteAccount = async () => {
 export const updateUserRole = async (
   formData: FormData,
   isAdmin: boolean,
-  data: any
+  data: { id: string }
 ) => {
   const name = formData.get("name") as string;
   const email = formData.get("email") as string;

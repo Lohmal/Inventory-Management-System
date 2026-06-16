@@ -9,7 +9,7 @@ const DashboardLayout = async ({ children }: { children: ReactNode }) => {
   console.log(session, "session");
   if (session && session?.user) {
     const user = await db.user.findUnique({
-      where: { email: session?.user?.email! },
+      where: { email: session?.user?.email ?? "" },
     });
 
     if (user && !user?.isAdmin) {

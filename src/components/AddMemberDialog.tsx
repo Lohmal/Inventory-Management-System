@@ -30,9 +30,9 @@ const AddMemberDialog = ({ inventoryId, members }: Props) => {
   const handleAdd = async () => {
     if (!email.trim()) return;
     setLoading(true);
-    const res: any = await addMember(inventoryId, email.trim());
+    const res = await addMember(inventoryId, email.trim());
     setLoading(false);
-    if (res?.error) {
+    if (res && "error" in res) {
       toast({ title: res.error });
     } else {
       toast({ title: "Member added" });
@@ -41,8 +41,8 @@ const AddMemberDialog = ({ inventoryId, members }: Props) => {
   };
 
   const handleRemove = async (memberId: string) => {
-    const res: any = await removeMember(inventoryId, memberId);
-    if (res?.error) toast({ title: res.error });
+    const res = await removeMember(inventoryId, memberId);
+    if (res && "error" in res) toast({ title: res.error });
     else toast({ title: "Member removed" });
   };
 

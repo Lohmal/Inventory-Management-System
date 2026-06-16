@@ -1,13 +1,10 @@
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -25,16 +22,27 @@ import {
 import { updateUserRole } from "@/actions/user";
 import { toast } from "../hooks/use-toast";
 
-const ClientActions = ({ row }: any) => {
+type UserRow = {
+  original: {
+    id: string;
+    name: string;
+    email: string;
+    password: string;
+    isAdmin: boolean;
+    role?: string;
+  };
+};
+
+const ClientActions = ({ row }: { row: UserRow }) => {
   const data = row.original;
   const [isAdmin, setIsAdmin] = useState(data?.role);
 
   const handleSubmit = async (formData: FormData) => {
     const role = isAdmin == "admin" ? true : false;
-    const response: any = await updateUserRole(formData, role, data);
+    const response = await updateUserRole(formData, role, data);
 
-    if (response?.error) {
-      toast({ title: response?.error });
+    if ("error" in response) {
+      toast({ title: response.error });
     } else {
       toast({ title: "User updated successfully" });
     }
@@ -48,7 +56,7 @@ const ClientActions = ({ row }: any) => {
         <SheetHeader>
           <SheetTitle>Edit User</SheetTitle>
           <SheetDescription>
-            Make changes to your user here. Click save when you're done.
+            Make changes to your user here. Click save when you&apos;re done.
           </SheetDescription>
         </SheetHeader>
         <div className="grid gap-4 py-4">
@@ -88,7 +96,7 @@ const ClientActions = ({ row }: any) => {
                   <SelectContent>
                     <SelectGroup>
                       <SelectLabel>Select a user</SelectLabel>
-                      {["admin", "user"]?.map((item: any) => (
+                      {["admin", "user"].map((item: string) => (
                         <SelectItem key={item} value={item}>
                           {item}
                         </SelectItem>

@@ -31,12 +31,11 @@ const AddItemDialog = ({ inventoryId, mode = "create", itemId, defaultValues }: 
   const [open, setOpen] = useState(false);
 
   const handleSubmit = async (formData: FormData) => {
-    const res: any =
-      mode === "edit" && itemId
-        ? await updateItem(formData, itemId, inventoryId)
-        : await createItem(formData, inventoryId);
+    const res = mode === "edit" && itemId
+      ? await updateItem(formData, itemId, inventoryId)
+      : await createItem(formData, inventoryId);
 
-    if (res?.error) {
+    if (res && "error" in res) {
       toast({ title: res.error });
     } else {
       toast({ title: mode === "edit" ? "Item updated" : "Item added" });

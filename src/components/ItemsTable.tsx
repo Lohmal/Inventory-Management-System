@@ -52,8 +52,8 @@ type Item = {
 
 const DeleteItemButton = ({ item }: { item: Item }) => {
   const handleDelete = async () => {
-    const res: any = await deleteItem(item.id, item.inventoryId);
-    if (res?.error) toast({ title: res.error });
+    const res = await deleteItem(item.id, item.inventoryId);
+    if (res && "error" in res) toast({ title: res.error });
   };
 
   return (

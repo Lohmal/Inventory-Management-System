@@ -27,9 +27,9 @@ const ProfileSettings = ({ user }: Props) => {
 
   const handleSave = async (formData: FormData) => {
     setSaving(true);
-    const res: any = await updateProfile(formData);
+    const res = await updateProfile(formData);
     setSaving(false);
-    if (res?.error) toast({ title: res.error });
+    if ("error" in res) toast({ title: res.error });
     else toast({ title: "Profile updated" });
   };
 

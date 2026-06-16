@@ -1,16 +1,16 @@
 export type InventoryProps = {
   title: string;
   description: string;
-  action: any;
+  action: (formData: FormData) => Promise<{ error?: string } | undefined>;
   btnTitle: string;
-  data?: any;
+  data?: Record<string, unknown>[];
   add?: string;
-  selectedId?: any;
+  selectedId?: string;
 };
 
 export type deleteBtnProps = {
   title: string;
-  handleDelete: any;
+  handleDelete: () => void | Promise<void>;
 };
 
 export type InventoryDataProps = {

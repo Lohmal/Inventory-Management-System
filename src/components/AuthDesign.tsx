@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { LogsIcon, Package, Users, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import ThemeToggle from "./ThemeToggle";
 
 const features = [
   { icon: Package, title: "Inventory Tracking", desc: "Create and manage inventory groups with ease." },
