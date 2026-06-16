@@ -1,62 +1,89 @@
 "use client";
-import { loginSignup } from "@/actions/user";
-import FormInput from "@/components/FormInput";
-import { Button } from "@/components/ui/button";
-import { toast } from "@/hooks/use-toast";
-import Link from "next/link";
 
-import React, { useOptimistic, useState } from "react";
+import { loginSignup } from "@/actions/user";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "@/hooks/use-toast";
+import { LogsIcon } from "lucide-react";
+import Link from "next/link";
+import ThemeToggle from "@/components/ThemeToggle";
+import { useState } from "react";
 
 const Signup = () => {
-  const [loading, setLoading] = useOptimistic(false);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (formdata: FormData) => {
+  const handleSubmit = async (formData: FormData) => {
     setLoading(true);
-    const res = await loginSignup(formdata, false);
+    const res = await loginSignup(formData, false);
     if (res?.error) {
-      toast({ title: res?.error });
+      toast({ title: res.error === "credentials already exists" ? "Email already in use" : "Failed to create account" });
     }
     setLoading(false);
   };
 
   return (
-    <div className="grid place-content-center min-h-screen bg-gray-100">
-      <div className="flex flex-col justify-center gap-5 items-center py-10 w-[450px] shadow-lg rounded-lg bg-white">
-        <h1 className="text-center font-bold text-4xl">Sign Up</h1>
-        <form action={handleSubmit} className="w-full px-5">
-          <FormInput
-            name="name"
-            type="text"
-            placeholder="Enter your name"
-            label="Full Name"
-          />
-          <FormInput
-            name="email"
-            type="email"
-            placeholder="Enter the email"
-            label="Email"
-          />
-          <FormInput
-            name="password"
-            type="password"
-            placeholder="Enter the password"
-            label="Password"
-          />
-          <Button
-            type="submit"
-            className={`${
-              loading && "disabled cursor-not-allowed"
-            } w-full bg-blue-500`}
-          >
-            {loading ? "loading..." : "Register"}
-          </Button>
-        </form>
-        <Link
-          href="/login"
-          className="text-center text-blue-800 cursor-pointer underline"
-        >
-          Already have and account? Login
-        </Link>
+    <div className="min-h-screen grid place-items-center bg-background px-4">
+      <div className="absolute top-4 right-4">
+        <ThemeToggle />
+      </div>
+
+      <div className="w-full max-w-sm space-y-6">
+        <div className="flex flex-col items-center gap-2 text-center">
+          <div className="rounded-xl bg-primary p-2.5 mb-1">
+            <LogsIcon className="h-6 w-6 text-primary-foreground" />
+          </div>
+          <h1 className="text-2xl font-bold">Create an account</h1>
+          <p className="text-muted-foreground text-sm">Start managing your inventory today</p>
+        </div>
+
+        <div className="rounded-xl border bg-card p-6 shadow-sm space-y-4">
+          <form action={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="name">Full Name</Label>
+              <Input
+                id="name"
+                name="name"
+                type="text"
+                placeholder="John Doe"
+                required
+                autoComplete="name"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                placeholder="you@example.com"
+                required
+                autoComplete="email"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                placeholder="••••••••"
+                required
+                autoComplete="new-password"
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? "Creating account..." : "Create Account"}
+            </Button>
+          </form>
+        </div>
+
+        <p className="text-center text-sm text-muted-foreground">
+          Already have an account?{" "}
+          <Link href="/login" className="font-medium text-foreground underline underline-offset-4 hover:text-primary">
+            Sign in
+          </Link>
+        </p>
       </div>
     </div>
   );
