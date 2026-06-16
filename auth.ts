@@ -1,7 +1,6 @@
 import type { NextAuthConfig } from "next-auth";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import Google from "next-auth/providers/google";
 import { db } from "@/lib/db";
 
 const credentialsConfig = Credentials({
@@ -38,7 +37,7 @@ const credentialsConfig = Credentials({
   },
 });
 const config = {
-  providers: [Google, credentialsConfig],
+  providers: [credentialsConfig],
 } satisfies NextAuthConfig;
 
 export const { handlers, auth, signIn, signOut } = NextAuth(config);
