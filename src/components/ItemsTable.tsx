@@ -33,6 +33,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -87,6 +93,61 @@ const DeleteItemButton = ({ item }: { item: Item }) => {
     </AlertDialog>
   );
 };
+
+const formatPrice = (price: number | null) =>
+  price === null
+    ? "—"
+    : new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(price);
+
+const ItemDetailsDialog = ({
+  item,
+  onClose,
+}: {
+  item: Item | null;
+  onClose: () => void;
+}) => (
+  <Dialog open={!!item} onOpenChange={(open) => !open && onClose()}>
+    <DialogContent>
+      {item && (
+        <>
+          <DialogHeader>
+            <DialogTitle>{item.name}</DialogTitle>
+          </DialogHeader>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
+            <dt className="font-medium text-muted-foreground">Açıklama</dt>
+            <dd className="whitespace-pre-wrap break-words">{item.description}</dd>
+            <dt className="font-medium text-muted-foreground">Kategori</dt>
+            <dd>
+              {item.category ? (
+                <span className="inline-flex items-center rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium">
+                  {item.category}
+                </span>
+              ) : (
+                "—"
+              )}
+            </dd>
+            <dt className="font-medium text-muted-foreground">Adet</dt>
+            <dd>{item.quantity}</dd>
+            <dt className="font-medium text-muted-foreground">Ücret</dt>
+            <dd>{formatPrice(item.price)}</dd>
+            <dt className="font-medium text-muted-foreground">Ekleyen</dt>
+            <dd>{item.createdBy.name}</dd>
+            {item.updatedBy && (
+              <>
+                <dt className="font-medium text-muted-foreground">Güncelleyen</dt>
+                <dd>{item.updatedBy.name}</dd>
+              </>
+            )}
+            <dt className="font-medium text-muted-foreground">Oluşturulma</dt>
+            <dd>{new Date(item.createdAt).toLocaleString("tr-TR")}</dd>
+            <dt className="font-medium text-muted-foreground">Son Güncelleme</dt>
+            <dd>{new Date(item.updatedAt).toLocaleString("tr-TR")}</dd>
+          </dl>
+        </>
+      )}
+    </DialogContent>
+  </Dialog>
+);
 
 const SortableHeader = ({
   column,
@@ -172,11 +233,7 @@ const getColumns = (categories: string[]): ColumnDef<Item>[] => [
       const price = row.original.price;
       return (
         <div className="text-center">
-          {price === null ? (
-            <span className="text-muted-foreground">—</span>
-          ) : (
-            new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(price)
-          )}
+          {price === null ? <span className="text-muted-foreground">—</span> : formatPrice(price)}
         </div>
       );
     },
@@ -210,7 +267,7 @@ const getColumns = (categories: string[]): ColumnDef<Item>[] => [
     cell: ({ row }) => {
       const item = row.original;
       return (
-        <div className="flex gap-1">
+        <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
           <AddItemDialog
             inventoryId={item.inventoryId}
             mode="edit"
@@ -235,6 +292,7 @@ const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
+  const [detailItem, setDetailItem] = useState<Item | null>(null);
 
   const categories = useMemo(
     () =>
@@ -257,6 +315,7 @@ const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
+    initialState: { pagination: { pageSize: 10 } },
     state: { sorting, columnFilters, globalFilter },
   });
 
@@ -313,7 +372,11 @@ const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string
           <TableBody>
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
+                <TableRow
+                  key={row.id}
+                  className="cursor-pointer"
+                  onClick={() => setDetailItem(row.original)}
+                >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -332,17 +395,43 @@ const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string
         </Table>
       </div>
 
-      <div className="flex items-center justify-between text-sm text-muted-foreground">
-        <span>{table.getFilteredRowModel().rows.length} item(s)</span>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
-            Previous
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
-            Next
-          </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+        <span>Toplam {table.getFilteredRowModel().rows.length} kayıt</span>
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-2">
+            <span>Sayfa başına</span>
+            <Select
+              value={String(table.getState().pagination.pageSize)}
+              onValueChange={(value) => table.setPageSize(Number(value))}
+            >
+              <SelectTrigger className="h-8 w-[70px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[10, 20, 30, 40, 50].map((size) => (
+                  <SelectItem key={size} value={String(size)}>
+                    {size}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <span>
+            Sayfa {table.getPageCount() === 0 ? 0 : table.getState().pagination.pageIndex + 1} /{" "}
+            {table.getPageCount()}
+          </span>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
+              Previous
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
+              Next
+            </Button>
+          </div>
         </div>
       </div>
+
+      <ItemDetailsDialog item={detailItem} onClose={() => setDetailItem(null)} />
     </div>
   );
 };
