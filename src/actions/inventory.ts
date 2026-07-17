@@ -114,6 +114,7 @@ export const createItem = async (formData: FormData, inventoryId: string) => {
 
   const name = formData.get("name") as string;
   const description = formData.get("description") as string;
+  const category = ((formData.get("category") as string) || "").trim();
   const quantity = parseInt(formData.get("quantity") as string) || 1;
   const priceRaw = formData.get("price") as string;
   const price = priceRaw ? parseFloat(priceRaw) : null;
@@ -125,6 +126,7 @@ export const createItem = async (formData: FormData, inventoryId: string) => {
       data: {
         name,
         description,
+        category: category || null,
         quantity,
         price: price ?? undefined,
         inventoryId,
@@ -144,6 +146,7 @@ export const updateItem = async (formData: FormData, itemId: string, inventoryId
 
   const name = formData.get("name") as string;
   const description = formData.get("description") as string;
+  const category = ((formData.get("category") as string) || "").trim();
   const quantity = parseInt(formData.get("quantity") as string) || 1;
   const priceRaw = formData.get("price") as string;
   const price = priceRaw ? parseFloat(priceRaw) : null;
@@ -156,6 +159,7 @@ export const updateItem = async (formData: FormData, itemId: string, inventoryId
       data: {
         name,
         description,
+        category: category || null,
         quantity,
         price: price ?? undefined,
         updatedById: user.id,

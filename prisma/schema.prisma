@@ -45,6 +45,7 @@ model InventoryItem {
   id          String    @id @default(auto()) @map("_id") @db.ObjectId
   name        String
   description String
+  category    String?
   quantity    Int       @default(1)
   price       Float?
   inventoryId String    @db.ObjectId

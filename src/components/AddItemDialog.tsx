@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,21 +14,35 @@ import {
 } from "@/components/ui/sheet";
 import { createItem, updateItem } from "@/actions/inventory";
 import { toast } from "@/hooks/use-toast";
-import { Plus } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
+
+const SubmitButton = ({ mode }: { mode: "create" | "edit" }) => {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" className="mt-2" disabled={pending}>
+      {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+      {pending
+        ? mode === "edit" ? "Saving..." : "Adding..."
+        : mode === "edit" ? "Save Changes" : "Add Item"}
+    </Button>
+  );
+};
 
 type Props = {
   inventoryId: string;
   mode?: "create" | "edit";
   itemId?: string;
+  categories?: string[];
   defaultValues?: {
     name: string;
     description: string;
+    category?: string | null;
     quantity: number;
     price?: number | null;
   };
 };
 
-const AddItemDialog = ({ inventoryId, mode = "create", itemId, defaultValues }: Props) => {
+const AddItemDialog = ({ inventoryId, mode = "create", itemId, categories = [], defaultValues }: Props) => {
   const [open, setOpen] = useState(false);
 
   const handleSubmit = async (formData: FormData) => {
@@ -80,6 +95,21 @@ const AddItemDialog = ({ inventoryId, mode = "create", itemId, defaultValues }: 
             />
           </div>
           <div className="flex flex-col gap-1.5">
+            <Label htmlFor="category">Category (optional)</Label>
+            <Input
+              id="category"
+              name="category"
+              list="category-options"
+              placeholder="Pick or type a new category"
+              defaultValue={defaultValues?.category ?? ""}
+            />
+            <datalist id="category-options">
+              {categories.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </div>
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="quantity">Quantity (Adet)</Label>
             <Input
               id="quantity"
@@ -104,9 +134,7 @@ const AddItemDialog = ({ inventoryId, mode = "create", itemId, defaultValues }: 
               defaultValue={defaultValues?.price ?? ""}
             />
           </div>
-          <Button type="submit" className="mt-2">
-            {mode === "edit" ? "Save Changes" : "Add Item"}
-          </Button>
+          <SubmitButton mode={mode} />
         </form>
       </SheetContent>
     </Sheet>

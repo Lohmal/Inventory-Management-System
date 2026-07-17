@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
+  Column,
   ColumnDef,
   ColumnFiltersState,
+  FilterFn,
   SortingState,
   flexRender,
   getCoreRowModel,
@@ -12,7 +14,7 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import { ArrowUpDown, Search, Trash2 } from "lucide-react";
+import { ArrowUpDown, ArrowUp, ArrowDown, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -23,6 +25,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,6 +50,7 @@ type Item = {
   id: string;
   name: string;
   description: string;
+  category: string | null;
   quantity: number;
   price: number | null;
   createdBy: { name: string };
@@ -78,14 +88,40 @@ const DeleteItemButton = ({ item }: { item: Item }) => {
   );
 };
 
-const columns: ColumnDef<Item>[] = [
+const SortableHeader = ({
+  column,
+  children,
+  center,
+}: {
+  column: Column<Item>;
+  children: React.ReactNode;
+  center?: boolean;
+}) => {
+  const sorted = column.getIsSorted();
+  const Icon = sorted === "asc" ? ArrowUp : sorted === "desc" ? ArrowDown : ArrowUpDown;
+  return (
+    <div className={center ? "text-center" : undefined}>
+      <Button variant="ghost" onClick={() => column.toggleSorting(sorted === "asc")}>
+        {children} <Icon className="ml-2 h-3.5 w-3.5" />
+      </Button>
+    </div>
+  );
+};
+
+const searchFilter: FilterFn<Item> = (row, _columnId, filterValue) => {
+  const q = String(filterValue).toLowerCase();
+  const item = row.original;
+  return (
+    item.name.toLowerCase().includes(q) ||
+    item.description.toLowerCase().includes(q) ||
+    (item.category ?? "").toLowerCase().includes(q)
+  );
+};
+
+const getColumns = (categories: string[]): ColumnDef<Item>[] => [
   {
     accessorKey: "name",
-    header: ({ column }) => (
-      <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-        Name <ArrowUpDown className="ml-2 h-3.5 w-3.5" />
-      </Button>
-    ),
+    header: ({ column }) => <SortableHeader column={column}>Name</SortableHeader>,
     cell: ({ row }) => <span className="font-medium">{row.getValue("name")}</span>,
   },
   {
@@ -98,21 +134,42 @@ const columns: ColumnDef<Item>[] = [
     ),
   },
   {
+    id: "category",
+    accessorFn: (row) => row.category ?? undefined,
+    header: ({ column }) => <SortableHeader column={column}>Kategori</SortableHeader>,
+    filterFn: "equalsString",
+    sortUndefined: "last",
+    cell: ({ row }) => {
+      const category = row.original.category;
+      return category ? (
+        <span className="inline-flex items-center rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium">
+          {category}
+        </span>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      );
+    },
+  },
+  {
     accessorKey: "quantity",
     header: ({ column }) => (
-      <div className="text-center">
-        <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-          Adet <ArrowUpDown className="ml-2 h-3.5 w-3.5" />
-        </Button>
-      </div>
+      <SortableHeader column={column} center>
+        Adet
+      </SortableHeader>
     ),
     cell: ({ row }) => <div className="text-center">{row.getValue("quantity")}</div>,
   },
   {
-    accessorKey: "price",
-    header: () => <div className="text-center">Ücret</div>,
+    id: "price",
+    accessorFn: (row) => row.price ?? undefined,
+    header: ({ column }) => (
+      <SortableHeader column={column} center>
+        Ücret
+      </SortableHeader>
+    ),
+    sortUndefined: "last",
     cell: ({ row }) => {
-      const price = row.getValue("price") as number | null;
+      const price = row.original.price;
       return (
         <div className="text-center">
           {price === null ? (
@@ -141,7 +198,7 @@ const columns: ColumnDef<Item>[] = [
   },
   {
     accessorKey: "updatedAt",
-    header: "Son Güncelleme",
+    header: ({ column }) => <SortableHeader column={column}>Son Güncelleme</SortableHeader>,
     cell: ({ row }) => (
       <span className="text-xs text-muted-foreground">
         {new Date(row.getValue("updatedAt")).toLocaleDateString("tr-TR")}
@@ -158,9 +215,11 @@ const columns: ColumnDef<Item>[] = [
             inventoryId={item.inventoryId}
             mode="edit"
             itemId={item.id}
+            categories={categories}
             defaultValues={{
               name: item.name,
               description: item.description,
+              category: item.category,
               quantity: item.quantity,
               price: item.price,
             }}
@@ -175,18 +234,33 @@ const columns: ColumnDef<Item>[] = [
 const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string }) => {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  const [globalFilter, setGlobalFilter] = useState("");
+
+  const categories = useMemo(
+    () =>
+      Array.from(new Set(items.map((i) => i.category).filter((c): c is string => !!c))).sort(
+        (a, b) => a.localeCompare(b, "tr")
+      ),
+    [items]
+  );
+
+  const columns = useMemo(() => getColumns(categories), [categories]);
 
   const table = useReactTable({
     data: items,
     columns,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
+    onGlobalFilterChange: setGlobalFilter,
+    globalFilterFn: searchFilter,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
-    state: { sorting, columnFilters },
+    state: { sorting, columnFilters, globalFilter },
   });
+
+  const categoryFilter = (table.getColumn("category")?.getFilterValue() as string) ?? "all";
 
   return (
     <div className="space-y-4">
@@ -194,13 +268,33 @@ const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search by name..."
-            value={(table.getColumn("name")?.getFilterValue() as string) ?? ""}
-            onChange={(e) => table.getColumn("name")?.setFilterValue(e.target.value)}
+            placeholder="İsim veya kategori ara..."
+            value={globalFilter}
+            onChange={(e) => setGlobalFilter(e.target.value)}
             className="pl-8"
           />
         </div>
-        <AddItemDialog inventoryId={inventoryId} />
+        {categories.length > 0 && (
+          <Select
+            value={categoryFilter}
+            onValueChange={(value) =>
+              table.getColumn("category")?.setFilterValue(value === "all" ? undefined : value)
+            }
+          >
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="Kategori" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm kategoriler</SelectItem>
+              {categories.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {c}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        <AddItemDialog inventoryId={inventoryId} categories={categories} />
       </div>
 
       <div className="rounded-md border">
