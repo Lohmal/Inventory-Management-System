@@ -13,12 +13,20 @@ model User {
   email             String            @unique
   password          String
   isAdmin           Boolean           @default(false)
+  // Waiting for an admin. Accounts from before this field existed count as approved.
+  pending           Boolean           @default(false)
+  resetRequestedAt  DateTime?
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
   ownedInventories  Inventory[]       @relation("InventoryOwner")
   memberships       InventoryMember[]
   createdItems      InventoryItem[]   @relation("ItemCreatedBy")
   updatedItems      InventoryItem[]   @relation("ItemUpdatedBy")
+}
+
+model Settings {
+  id          String  @id @map("_id") // always "app"
+  autoApprove Boolean @default(false)
 }
 
 model Inventory {

@@ -1,25 +1,32 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { auth } from "../../auth";
+import { getCurrentUser } from "@/lib/session";
 import { revalidatePath } from "next/cache";
 
-const getSession = async () => {
-  const session = await auth();
-  if (!session?.user?.email) return null;
-  return db.user.findUnique({ where: { email: session.user.email } });
-};
+const NO_ACCESS = { error: "Bu işlem için yetkiniz yok" };
+
+const isOwner = async (inventoryId: string, userId: string) =>
+  !!(await db.inventory.findFirst({ where: { id: inventoryId, ownerId: userId } }));
+
+const canEditItems = async (inventoryId: string, userId: string) =>
+  !!(await db.inventory.findFirst({
+    where: {
+      id: inventoryId,
+      OR: [{ ownerId: userId }, { members: { some: { userId } } }],
+    },
+  }));
 
 // ── Inventory (container) ──────────────────────────────────────────────────
 
 export const createInventory = async (formData: FormData) => {
-  const user = await getSession();
-  if (!user) return { error: "Not authenticated" };
+  const user = await getCurrentUser();
+  if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
 
   const name = formData.get("name") as string;
   const description = formData.get("description") as string;
 
-  if (!name || !description) return { error: "Name and description are required" };
+  if (!name || !description) return { error: "Ad ve açıklama zorunludur" };
 
   try {
     const inventory = await db.inventory.create({
@@ -28,18 +35,19 @@ export const createInventory = async (formData: FormData) => {
     revalidatePath("/");
     return inventory;
   } catch {
-    return { error: "Failed to create inventory" };
+    return { error: "Envanter oluşturulamadı" };
   }
 };
 
 export const updateInventory = async (formData: FormData, inventoryId: string) => {
-  const user = await getSession();
-  if (!user) return { error: "Not authenticated" };
+  const user = await getCurrentUser();
+  if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
+  if (!(await isOwner(inventoryId, user.id))) return NO_ACCESS;
 
   const name = formData.get("name") as string;
   const description = formData.get("description") as string;
 
-  if (!name || !description) return { error: "Name and description are required" };
+  if (!name || !description) return { error: "Ad ve açıklama zorunludur" };
 
   try {
     const inventory = await db.inventory.update({
@@ -50,20 +58,21 @@ export const updateInventory = async (formData: FormData, inventoryId: string) =
     revalidatePath(`/inventory/${inventoryId}`);
     return inventory;
   } catch {
-    return { error: "Failed to update inventory" };
+    return { error: "Envanter güncellenemedi" };
   }
 };
 
 export const deleteInventory = async (inventoryId: string) => {
-  const user = await getSession();
-  if (!user) return { error: "Not authenticated" };
+  const user = await getCurrentUser();
+  if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
+  if (!(await isOwner(inventoryId, user.id))) return NO_ACCESS;
 
   try {
     await db.inventoryMember.deleteMany({ where: { inventoryId } });
     await db.inventoryItem.deleteMany({ where: { inventoryId } });
     await db.inventory.delete({ where: { id: inventoryId } });
   } catch {
-    return { error: "Failed to delete inventory" };
+    return { error: "Envanter silinemedi" };
   }
 
   revalidatePath("/");
@@ -72,25 +81,28 @@ export const deleteInventory = async (inventoryId: string) => {
 // ── Members ────────────────────────────────────────────────────────────────
 
 export const addMember = async (inventoryId: string, email: string) => {
-  const user = await getSession();
-  if (!user) return { error: "Not authenticated" };
+  const user = await getCurrentUser();
+  if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
+  if (!(await isOwner(inventoryId, user.id))) return NO_ACCESS;
 
   const target = await db.user.findUnique({ where: { email } });
-  if (!target) return { error: "User not found" };
+  if (!target) return { error: "Bu e-posta ile kayıtlı kullanıcı yok" };
 
-  if (target.id === user.id) return { error: "You are already the owner" };
+  if (target.pending) return { error: "Bu kullanıcının hesabı henüz onaylanmadı" };
+
+  if (target.id === user.id) return { error: "Bu envanterin sahibi zaten sizsiniz" };
 
   const existing = await db.inventoryMember.findFirst({
     where: { inventoryId, userId: target.id },
   });
-  if (existing) return { error: "User is already a member" };
+  if (existing) return { error: "Bu kullanıcı zaten üye" };
 
   try {
     await db.inventoryMember.create({
       data: { inventoryId, userId: target.id },
     });
   } catch {
-    return { error: "Failed to add member" };
+    return { error: "Üye eklenemedi" };
   }
 
   revalidatePath(`/inventory/${inventoryId}`);
@@ -98,10 +110,13 @@ export const addMember = async (inventoryId: string, email: string) => {
 };
 
 export const removeMember = async (inventoryId: string, memberId: string) => {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
+  if (!(await isOwner(inventoryId, user.id))) return NO_ACCESS;
   try {
-    await db.inventoryMember.delete({ where: { id: memberId } });
+    await db.inventoryMember.delete({ where: { id: memberId, inventoryId } });
   } catch {
-    return { error: "Failed to remove member" };
+    return { error: "Üye çıkarılamadı" };
   }
   revalidatePath(`/inventory/${inventoryId}`);
 };
@@ -109,8 +124,9 @@ export const removeMember = async (inventoryId: string, memberId: string) => {
 // ── Inventory Items ────────────────────────────────────────────────────────
 
 export const createItem = async (formData: FormData, inventoryId: string) => {
-  const user = await getSession();
-  if (!user) return { error: "Not authenticated" };
+  const user = await getCurrentUser();
+  if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
+  if (!(await canEditItems(inventoryId, user.id))) return NO_ACCESS;
 
   const name = formData.get("name") as string;
   const description = formData.get("description") as string;
@@ -119,7 +135,7 @@ export const createItem = async (formData: FormData, inventoryId: string) => {
   const priceRaw = formData.get("price") as string;
   const price = priceRaw ? parseFloat(priceRaw) : null;
 
-  if (!name || !description) return { error: "Name and description are required" };
+  if (!name || !description) return { error: "Ad ve açıklama zorunludur" };
 
   try {
     const item = await db.inventoryItem.create({
@@ -128,7 +144,7 @@ export const createItem = async (formData: FormData, inventoryId: string) => {
         description,
         category: category || null,
         quantity,
-        price: price ?? undefined,
+        price,
         inventoryId,
         createdById: user.id,
       },
@@ -136,13 +152,14 @@ export const createItem = async (formData: FormData, inventoryId: string) => {
     revalidatePath(`/inventory/${inventoryId}`);
     return item;
   } catch {
-    return { error: "Failed to create item" };
+    return { error: "Ürün eklenemedi" };
   }
 };
 
 export const updateItem = async (formData: FormData, itemId: string, inventoryId: string) => {
-  const user = await getSession();
-  if (!user) return { error: "Not authenticated" };
+  const user = await getCurrentUser();
+  if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
+  if (!(await canEditItems(inventoryId, user.id))) return NO_ACCESS;
 
   const name = formData.get("name") as string;
   const description = formData.get("description") as string;
@@ -151,32 +168,35 @@ export const updateItem = async (formData: FormData, itemId: string, inventoryId
   const priceRaw = formData.get("price") as string;
   const price = priceRaw ? parseFloat(priceRaw) : null;
 
-  if (!name || !description) return { error: "Name and description are required" };
+  if (!name || !description) return { error: "Ad ve açıklama zorunludur" };
 
   try {
     const item = await db.inventoryItem.update({
-      where: { id: itemId },
+      where: { id: itemId, inventoryId },
       data: {
         name,
         description,
         category: category || null,
         quantity,
-        price: price ?? undefined,
+        price,
         updatedById: user.id,
       },
     });
     revalidatePath(`/inventory/${inventoryId}`);
     return item;
   } catch {
-    return { error: "Failed to update item" };
+    return { error: "Ürün güncellenemedi" };
   }
 };
 
 export const deleteItem = async (itemId: string, inventoryId: string) => {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
+  if (!(await canEditItems(inventoryId, user.id))) return NO_ACCESS;
   try {
-    await db.inventoryItem.delete({ where: { id: itemId } });
+    await db.inventoryItem.delete({ where: { id: itemId, inventoryId } });
   } catch {
-    return { error: "Failed to delete item" };
+    return { error: "Ürün silinemedi" };
   }
   revalidatePath(`/inventory/${inventoryId}`);
 };

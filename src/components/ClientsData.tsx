@@ -25,11 +25,10 @@ import {
 import { Input } from "./ui/input";
 import ClientActions from "./ClientActions";
 
-type User = {
+export type User = {
   id: string;
   name: string;
   email: string;
-  password: string;
   isAdmin: boolean;
 };
 
@@ -37,31 +36,41 @@ const columns: ColumnDef<User>[] = [
   {
     accessorKey: "name",
     header: ({ column }) => (
-      <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-        Name <ArrowUpDown className="ml-2 h-4 w-4" />
+      <Button variant="ghost" className="-ml-4" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
+        Ad <ArrowUpDown />
       </Button>
     ),
-    cell: ({ row }) => <div className="capitalize">{row.getValue("name")}</div>,
+    cell: ({ row }) => (
+      <>
+        <span className="font-medium">{row.getValue("name")}</span>
+        <span className="block break-all text-xs text-muted-foreground sm:hidden">
+          {row.original.email}
+        </span>
+      </>
+    ),
   },
   {
     accessorKey: "email",
-    header: "Email",
-    cell: ({ row }) => <div className="lowercase">{row.getValue("email")}</div>,
+    header: "E-posta",
   },
   {
     accessorKey: "isAdmin",
-    header: "Role",
+    header: "Yetki",
     cell: ({ row }) => (
       <span className={`text-xs font-medium px-2 py-1 rounded-full ${row.getValue("isAdmin") ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
-        {row.getValue("isAdmin") ? "Admin" : "User"}
+        {row.getValue("isAdmin") ? "Yönetici" : "Kullanıcı"}
       </span>
     ),
   },
   {
     id: "actions",
-    cell: ({ row }) => <ClientActions row={row} />,
+    cell: ({ row }) => <ClientActions user={row.original} />,
   },
 ];
+
+// On phones the email sits under the name instead of in its own column.
+const cellClass = (columnId: string) =>
+  columnId === "email" ? "hidden sm:table-cell" : "max-sm:px-3";
 
 const ClientsData = ({ data }: { data: User[] }) => {
   const [sorting, setSorting] = React.useState<SortingState>([]);
@@ -80,24 +89,25 @@ const ClientsData = ({ data }: { data: User[] }) => {
   });
 
   return (
-    <div className="p-6 space-y-4">
-      <h1 className="text-2xl font-bold">Users</h1>
+    <div className="space-y-4">
+      <h2 className="text-lg font-semibold">Onaylı kullanıcılar</h2>
       <div className="relative max-w-sm">
-        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute left-2.5 top-3 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Search by name..."
+          placeholder="Ada göre ara"
+          aria-label="Ada göre ara"
           value={(table.getColumn("name")?.getFilterValue() as string) ?? ""}
           onChange={(e) => table.getColumn("name")?.setFilterValue(e.target.value)}
           className="pl-8"
         />
       </div>
-      <div className="rounded-md border">
+      <div className="rounded-lg border bg-card">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id}>
                 {hg.headers.map((header) => (
-                  <TableHead key={header.id}>
+                  <TableHead key={header.id} className={cellClass(header.column.id)}>
                     {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                   </TableHead>
                 ))}
@@ -109,7 +119,7 @@ const ClientsData = ({ data }: { data: User[] }) => {
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
+                    <TableCell key={cell.id} className={cellClass(cell.column.id)}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
@@ -118,7 +128,7 @@ const ClientsData = ({ data }: { data: User[] }) => {
             ) : (
               <TableRow>
                 <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
-                  No users found.
+                  Kullanıcı bulunamadı.
                 </TableCell>
               </TableRow>
             )}
@@ -126,13 +136,13 @@ const ClientsData = ({ data }: { data: User[] }) => {
         </Table>
       </div>
       <div className="flex items-center justify-between text-sm text-muted-foreground">
-        <span>{table.getFilteredRowModel().rows.length} user(s)</span>
+        <span>{table.getFilteredRowModel().rows.length} kullanıcı</span>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
-            Previous
+            Önceki
           </Button>
           <Button variant="outline" size="sm" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
-            Next
+            Sonraki
           </Button>
         </div>
       </div>

@@ -1,61 +1,61 @@
 import Link from "next/link";
-import { LogsIcon, Package, Users, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import ShelfArt from "./ShelfArt";
 
 const features = [
-  { icon: Package, title: "Inventory Tracking", desc: "Create and manage inventory groups with ease." },
-  { icon: Users, title: "Team Collaboration", desc: "Invite members and work together in real time." },
-  { icon: BarChart3, title: "Item Details", desc: "Track quantity, price, and who added each item." },
+  {
+    title: "Her yer için ayrı envanter",
+    desc: "Depo, ofis, atölye. Her birini kendi listesinde tutun, ürünleri kategorilere ayırın.",
+  },
+  {
+    title: "Ekiple ortak liste",
+    desc: "Hesabı olan ekip arkadaşlarınızı e-postasıyla ekleyin, aynı listeyi birlikte güncelleyin.",
+  },
+  {
+    title: "Kim ekledi, kim değiştirdi",
+    desc: "Her üründe adet ve fiyatın yanında ekleyen ve son güncelleyen kişi de yazar.",
+  },
 ];
 
-const AuthDesign = () => {
-  return (
-    <div className="min-h-[calc(100vh-4rem)] flex flex-col items-center justify-center px-4 py-16">
-      <div className="max-w-2xl w-full text-center space-y-6">
-        <div className="flex items-center justify-center gap-3 mb-2">
-          <div className="rounded-xl bg-primary p-3">
-            <LogsIcon className="h-8 w-8 text-primary-foreground" />
+const AuthDesign = () => (
+  <main>
+    <section className="bg-brand text-white">
+      <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 py-12 sm:py-16 lg:grid-cols-2 lg:py-24">
+        <div>
+          <h1 className="text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">
+            Neyiniz var, kaç tane, tek listede.
+          </h1>
+          <p className="mt-6 max-w-md text-lg text-white/80">
+            Ürünlerinizi envanterlere ayırın, adet ve fiyatlarını girin, listeyi ekibinizle birlikte
+            güncel tutun.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Button asChild size="lg" className="bg-signal text-brand hover:bg-signal/90">
+              <Link href="/signup">Hesap oluştur</Link>
+            </Button>
+            <Button
+              asChild
+              size="lg"
+              variant="outline"
+              className="border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white"
+            >
+              <Link href="/login">Giriş yap</Link>
+            </Button>
           </div>
         </div>
-
-        <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">
-          Inventory Management
-          <span className="block text-muted-foreground text-2xl sm:text-3xl font-normal mt-2">
-            Simple. Fast. Collaborative.
-          </span>
-        </h1>
-
-        <p className="text-muted-foreground text-lg max-w-lg mx-auto">
-          Organize your inventories, track items, and collaborate with your team — all in one place.
-        </p>
-
-        <div className="flex flex-col sm:flex-row gap-3 justify-center mt-4">
-          <Link href="/signup">
-            <Button size="lg" className="w-full sm:w-auto px-8">
-              Get Started
-            </Button>
-          </Link>
-          <Link href="/login">
-            <Button size="lg" variant="outline" className="w-full sm:w-auto px-8">
-              Sign In
-            </Button>
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-12">
-          {features.map(({ icon: Icon, title, desc }) => (
-            <div key={title} className="rounded-xl border bg-card p-5 text-left space-y-2">
-              <div className="rounded-md bg-primary/10 w-fit p-2">
-                <Icon className="h-4 w-4 text-primary" />
-              </div>
-              <h3 className="font-semibold text-sm">{title}</h3>
-              <p className="text-xs text-muted-foreground">{desc}</p>
-            </div>
-          ))}
-        </div>
+        <ShelfArt className="h-64 sm:h-80 lg:h-[26rem]" />
       </div>
-    </div>
-  );
-};
+    </section>
+
+    <section className="mx-auto grid max-w-6xl gap-10 px-6 py-16 md:grid-cols-3">
+      {features.map(({ title, desc }) => (
+        <div key={title}>
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <p className="mt-2 text-muted-foreground">{desc}</p>
+        </div>
+      ))}
+    </section>
+  </main>
+);
 
 export default AuthDesign;

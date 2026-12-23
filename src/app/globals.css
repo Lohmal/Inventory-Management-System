@@ -4,106 +4,51 @@
 
 @layer base {
   :root {
-
-    --background: 0 0% 100%;
-
-    --foreground: 222.2 84% 4.9%;
-
+    --background: 150 14% 97%;
+    --foreground: 164 30% 10%;
     --card: 0 0% 100%;
-
-    --card-foreground: 222.2 84% 4.9%;
-
+    --card-foreground: 164 30% 10%;
     --popover: 0 0% 100%;
+    --popover-foreground: 164 30% 10%;
+    --primary: 163 58% 21%;
+    --primary-foreground: 150 30% 98%;
+    --secondary: 152 18% 92%;
+    --secondary-foreground: 163 45% 16%;
+    --muted: 152 16% 94%;
+    --muted-foreground: 162 9% 37%;
+    --accent: 152 20% 92%;
+    --accent-foreground: 163 45% 16%;
+    --destructive: 4 70% 44%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 154 14% 86%;
+    --input: 156 12% 78%;
+    --ring: 163 58% 28%;
+    --radius: 0.5rem;
 
-    --popover-foreground: 222.2 84% 4.9%;
-
-    --primary: 222.2 47.4% 11.2%;
-
-    --primary-foreground: 210 40% 98%;
-
-    --secondary: 210 40% 96.1%;
-
-    --secondary-foreground: 222.2 47.4% 11.2%;
-
-    --muted: 210 40% 96.1%;
-
-    --muted-foreground: 215.4 16.3% 46.9%;
-
-    --accent: 210 40% 96.1%;
-
-    --accent-foreground: 222.2 47.4% 11.2%;
-
-    --destructive: 0 84.2% 60.2%;
-
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 214.3 31.8% 91.4%;
-
-    --input: 214.3 31.8% 91.4%;
-
-    --ring: 222.2 84% 4.9%;
-
-    --chart-1: 12 76% 61%;
-
-    --chart-2: 173 58% 39%;
-
-    --chart-3: 197 37% 24%;
-
-    --chart-4: 43 74% 66%;
-
-    --chart-5: 27 87% 67%;
-
-    --radius: 0.5rem
+    /* Same in both themes: the shelf artwork and logo */
+    --brand: 163 50% 13%;
+    --signal: 40 94% 57%;
   }
   .dark {
-
-    --background: 222.2 84% 4.9%;
-
-    --foreground: 210 40% 98%;
-
-    --card: 222.2 84% 4.9%;
-
-    --card-foreground: 210 40% 98%;
-
-    --popover: 222.2 84% 4.9%;
-
-    --popover-foreground: 210 40% 98%;
-
-    --primary: 210 40% 98%;
-
-    --primary-foreground: 222.2 47.4% 11.2%;
-
-    --secondary: 217.2 32.6% 17.5%;
-
-    --secondary-foreground: 210 40% 98%;
-
-    --muted: 217.2 32.6% 17.5%;
-
-    --muted-foreground: 215 20.2% 65.1%;
-
-    --accent: 217.2 32.6% 17.5%;
-
-    --accent-foreground: 210 40% 98%;
-
-    --destructive: 0 62.8% 30.6%;
-
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 217.2 32.6% 17.5%;
-
-    --input: 217.2 32.6% 17.5%;
-
-    --ring: 212.7 26.8% 83.9%;
-
-    --chart-1: 220 70% 50%;
-
-    --chart-2: 160 60% 45%;
-
-    --chart-3: 30 80% 55%;
-
-    --chart-4: 280 65% 60%;
-
-    --chart-5: 340 75% 55%
+    --background: 165 22% 7%;
+    --foreground: 150 16% 93%;
+    --card: 165 18% 10%;
+    --card-foreground: 150 16% 93%;
+    --popover: 165 18% 11%;
+    --popover-foreground: 150 16% 93%;
+    --primary: 155 42% 62%;
+    --primary-foreground: 165 45% 8%;
+    --secondary: 164 15% 17%;
+    --secondary-foreground: 150 16% 93%;
+    --muted: 164 15% 15%;
+    --muted-foreground: 156 8% 66%;
+    --accent: 164 15% 18%;
+    --accent-foreground: 150 16% 93%;
+    --destructive: 4 82% 68%;
+    --destructive-foreground: 4 60% 10%;
+    --border: 164 13% 20%;
+    --input: 164 11% 30%;
+    --ring: 155 42% 62%;
   }
 }
 
@@ -112,6 +57,19 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
+  }
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
