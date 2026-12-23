@@ -2,6 +2,7 @@
 
 import { AuthError } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { deleteUserData } from "@/lib/account";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { getCurrentUser } from "@/lib/session";
@@ -61,29 +62,7 @@ export const deleteAccount = async () => {
   if (!user) return NOT_AUTHENTICATED;
 
   try {
-    await db.$transaction(async (tx) => {
-      const owned = { inventory: { ownerId: user.id } };
-      await tx.inventoryMember.deleteMany({ where: { OR: [{ userId: user.id }, owned] } });
-      await tx.inventoryItem.deleteMany({ where: owned });
-      await tx.inventory.deleteMany({ where: { ownerId: user.id } });
-
-      // Items added to other people's inventories stay, credited to that owner.
-      const shared = await tx.inventory.findMany({
-        where: { items: { some: { createdById: user.id } } },
-        select: { id: true, ownerId: true },
-      });
-      for (const inv of shared) {
-        await tx.inventoryItem.updateMany({
-          where: { inventoryId: inv.id, createdById: user.id },
-          data: { createdById: inv.ownerId },
-        });
-      }
-      await tx.inventoryItem.updateMany({
-        where: { updatedById: user.id },
-        data: { updatedById: null },
-      });
-      await tx.user.delete({ where: { id: user.id } });
-    });
+    await deleteUserData(user.id);
   } catch {
     return { error: "Hesap silinemedi" };
   }
@@ -106,7 +85,13 @@ export const updateUser = async (formData: FormData, userId: string) => {
   try {
     await db.user.update({
       where: { id: userId },
-      data: { name, email, isAdmin, ...(password && { password: await hashPassword(password) }) },
+      data: {
+        name,
+        email,
+        isAdmin,
+        ...(isAdmin && { verifyBy: null }),
+        ...(password && { password: await hashPassword(password) }),
+      },
     });
   } catch {
     return { error: "Kullanıcı güncellenemedi. Bu e-posta kullanılıyor olabilir." };
@@ -121,7 +106,7 @@ export const approveUser = async (userId: string) => {
   if (!admin?.isAdmin) return NO_ACCESS;
 
   try {
-    await db.user.update({ where: { id: userId }, data: { pending: false } });
+    await db.user.update({ where: { id: userId }, data: { pending: false, verifyBy: null } });
   } catch {
     return { error: "Kayıt onaylanamadı" };
   }
@@ -133,8 +118,11 @@ export const rejectUser = async (userId: string) => {
   if (!admin?.isAdmin) return NO_ACCESS;
 
   try {
-    // Only pending accounts: another admin may have approved it in the meantime.
-    await db.user.delete({ where: { id: userId, pending: true } });
+    // Only unapproved accounts: another admin may have approved it in the meantime.
+    await deleteUserData(userId, {
+      isAdmin: false,
+      OR: [{ pending: true }, { verifyBy: { gt: new Date(0) } }],
+    });
   } catch {
     return { error: "Kayıt reddedilemedi. Bu arada onaylanmış olabilir." };
   }

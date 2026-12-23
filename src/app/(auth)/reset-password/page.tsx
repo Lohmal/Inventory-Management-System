@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ResetPasswordForm } from "@/components/ResetForms";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
-import { isResetTokenValid, resetTokenUserId } from "@/lib/reset-token";
+import { isMailTokenValid, mailTokenUserId } from "@/lib/mail-token";
 
 export const metadata: Metadata = { title: "Yeni şifre", referrer: "no-referrer" };
 
@@ -13,10 +13,10 @@ export default async function ResetPasswordPage({
   searchParams: Promise<{ token?: string | string[] }>;
 }) {
   const token = String((await searchParams).token ?? "");
-  const id = resetTokenUserId(token);
+  const id = mailTokenUserId(token);
   const user = id && (await db.user.findUnique({ where: { id } }));
 
-  if (user && isResetTokenValid(token, user)) return <ResetPasswordForm token={token} />;
+  if (user && isMailTokenValid("password-reset", token, user)) return <ResetPasswordForm token={token} />;
 
   return (
     <>

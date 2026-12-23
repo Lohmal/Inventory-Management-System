@@ -1,21 +1,20 @@
 "use server";
 
 import { db } from "@/lib/db";
+import { inventoryAccess, type MemberAccess } from "@/lib/inventory-access";
 import { getCurrentUser } from "@/lib/session";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 const NO_ACCESS = { error: "Bu işlem için yetkiniz yok" };
 
-const isOwner = async (inventoryId: string, userId: string) =>
-  !!(await db.inventory.findFirst({ where: { id: inventoryId, ownerId: userId } }));
-
-const canEditItems = async (inventoryId: string, userId: string) =>
-  !!(await db.inventory.findFirst({
-    where: {
-      id: inventoryId,
-      OR: [{ ownerId: userId }, { members: { some: { userId } } }],
-    },
-  }));
+const getAccess = async (inventoryId: string, userId: string) => {
+  const inventory = await db.inventory.findUnique({
+    where: { id: inventoryId },
+    select: { ownerId: true, members: { where: { userId } } },
+  });
+  return inventoryAccess(inventory?.ownerId === userId, inventory?.members[0]);
+};
 
 // ── Inventory (container) ──────────────────────────────────────────────────
 
@@ -42,7 +41,7 @@ export const createInventory = async (formData: FormData) => {
 export const updateInventory = async (formData: FormData, inventoryId: string) => {
   const user = await getCurrentUser();
   if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
-  if (!(await isOwner(inventoryId, user.id))) return NO_ACCESS;
+  if (!(await getAccess(inventoryId, user.id)).canEditInventory) return NO_ACCESS;
 
   const name = formData.get("name") as string;
   const description = formData.get("description") as string;
@@ -65,7 +64,7 @@ export const updateInventory = async (formData: FormData, inventoryId: string) =
 export const deleteInventory = async (inventoryId: string) => {
   const user = await getCurrentUser();
   if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
-  if (!(await isOwner(inventoryId, user.id))) return NO_ACCESS;
+  if (!(await getAccess(inventoryId, user.id)).isOwner) return NO_ACCESS;
 
   try {
     await db.inventoryMember.deleteMany({ where: { inventoryId } });
@@ -80,17 +79,18 @@ export const deleteInventory = async (inventoryId: string) => {
 
 // ── Members ────────────────────────────────────────────────────────────────
 
-export const addMember = async (inventoryId: string, email: string) => {
+export const addMember = async (inventoryId: string, email: string, role: MemberAccess["role"]) => {
   const user = await getCurrentUser();
   if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
-  if (!(await isOwner(inventoryId, user.id))) return NO_ACCESS;
+  if (!(await getAccess(inventoryId, user.id)).canManageMembers) return NO_ACCESS;
 
   const target = await db.user.findUnique({ where: { email } });
   if (!target) return { error: "Bu e-posta ile kayıtlı kullanıcı yok" };
 
   if (target.pending) return { error: "Bu kullanıcının hesabı henüz onaylanmadı" };
 
-  if (target.id === user.id) return { error: "Bu envanterin sahibi zaten sizsiniz" };
+  const inventory = await db.inventory.findUnique({ where: { id: inventoryId } });
+  if (target.id === inventory?.ownerId) return { error: "Bu kişi zaten envanterin sahibi" };
 
   const existing = await db.inventoryMember.findFirst({
     where: { inventoryId, userId: target.id },
@@ -99,7 +99,7 @@ export const addMember = async (inventoryId: string, email: string) => {
 
   try {
     await db.inventoryMember.create({
-      data: { inventoryId, userId: target.id },
+      data: { inventoryId, userId: target.id, role: role === "EDITOR" ? "EDITOR" : "VIEWER" },
     });
   } catch {
     return { error: "Üye eklenemedi" };
@@ -112,12 +112,75 @@ export const addMember = async (inventoryId: string, email: string) => {
 export const removeMember = async (inventoryId: string, memberId: string) => {
   const user = await getCurrentUser();
   if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
-  if (!(await isOwner(inventoryId, user.id))) return NO_ACCESS;
+  if (!(await getAccess(inventoryId, user.id)).canManageMembers) return NO_ACCESS;
+  let removed;
   try {
-    await db.inventoryMember.delete({ where: { id: memberId, inventoryId } });
+    removed = await db.inventoryMember.delete({ where: { id: memberId, inventoryId } });
   } catch {
     return { error: "Üye çıkarılamadı" };
   }
+  revalidatePath(`/inventory/${inventoryId}`);
+  // Someone who removes themselves can no longer open this inventory.
+  if (removed.userId === user.id) redirect("/");
+};
+
+export const updateMember = async (inventoryId: string, memberId: string, access: MemberAccess) => {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
+  if (!(await getAccess(inventoryId, user.id)).canManageMembers) return NO_ACCESS;
+
+  const isEditor = access.role === "EDITOR";
+  try {
+    await db.inventoryMember.update({
+      where: { id: memberId, inventoryId },
+      data: {
+        role: isEditor ? "EDITOR" : "VIEWER",
+        canManageMembers: isEditor && access.canManageMembers === true,
+        canEditInventory: isEditor && access.canEditInventory === true,
+      },
+    });
+  } catch {
+    return { error: "Yetki güncellenemedi" };
+  }
+  revalidatePath(`/inventory/${inventoryId}`);
+};
+
+export const transferOwnership = async (inventoryId: string, memberId: string) => {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
+  if (!(await getAccess(inventoryId, user.id)).isOwner) return NO_ACCESS;
+
+  const member = await db.inventoryMember.findFirst({
+    where: { id: memberId, inventoryId },
+    include: { user: true },
+  });
+  if (!member) return { error: "Bu kişi artık üye değil" };
+  // An unverified account can still be deleted, and its inventories with it.
+  if (member.user.pending || member.user.verifyBy) {
+    return { error: "Bu kişinin hesabı henüz onaylanmadı" };
+  }
+
+  try {
+    await db.$transaction([
+      db.inventory.update({
+        where: { id: inventoryId, ownerId: user.id },
+        data: { ownerId: member.userId },
+      }),
+      db.inventoryMember.deleteMany({ where: { inventoryId, userId: member.userId } }),
+      db.inventoryMember.create({
+        data: {
+          inventoryId,
+          userId: user.id,
+          role: "EDITOR",
+          canManageMembers: true,
+          canEditInventory: true,
+        },
+      }),
+    ]);
+  } catch {
+    return { error: "Sahiplik aktarılamadı" };
+  }
+  revalidatePath("/");
   revalidatePath(`/inventory/${inventoryId}`);
 };
 
@@ -126,7 +189,7 @@ export const removeMember = async (inventoryId: string, memberId: string) => {
 export const createItem = async (formData: FormData, inventoryId: string) => {
   const user = await getCurrentUser();
   if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
-  if (!(await canEditItems(inventoryId, user.id))) return NO_ACCESS;
+  if (!(await getAccess(inventoryId, user.id)).canEditItems) return NO_ACCESS;
 
   const name = formData.get("name") as string;
   const description = formData.get("description") as string;
@@ -159,7 +222,7 @@ export const createItem = async (formData: FormData, inventoryId: string) => {
 export const updateItem = async (formData: FormData, itemId: string, inventoryId: string) => {
   const user = await getCurrentUser();
   if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
-  if (!(await canEditItems(inventoryId, user.id))) return NO_ACCESS;
+  if (!(await getAccess(inventoryId, user.id)).canEditItems) return NO_ACCESS;
 
   const name = formData.get("name") as string;
   const description = formData.get("description") as string;
@@ -192,7 +255,7 @@ export const updateItem = async (formData: FormData, itemId: string, inventoryId
 export const deleteItem = async (itemId: string, inventoryId: string) => {
   const user = await getCurrentUser();
   if (!user) return { error: "Oturumunuz kapalı, tekrar giriş yapın" };
-  if (!(await canEditItems(inventoryId, user.id))) return NO_ACCESS;
+  if (!(await getAccess(inventoryId, user.id)).canEditItems) return NO_ACCESS;
   try {
     await db.inventoryItem.delete({ where: { id: itemId, inventoryId } });
   } catch {

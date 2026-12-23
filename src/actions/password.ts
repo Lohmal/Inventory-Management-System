@@ -2,12 +2,11 @@
 
 import { after } from "next/server";
 import { db } from "@/lib/db";
+import { createMailToken, isMailTokenValid, mailTokenUserId } from "@/lib/mail-token";
 import { mailConfigured, sendPasswordReset } from "@/lib/mailer";
 import { hashPassword, passwordError, verifyPassword } from "@/lib/password";
-import { createResetToken, isResetTokenValid, resetTokenUserId } from "@/lib/reset-token";
 import { getCurrentUser } from "@/lib/session";
-
-const RESEND_WAIT_MS = 2 * 60 * 1000;
+import { claimMail } from "@/lib/verification";
 
 export const requestPasswordReset = async (formData: FormData) => {
   const email = String(formData.get("email") ?? "").trim();
@@ -22,19 +21,9 @@ export const requestPasswordReset = async (formData: FormData) => {
       const user = await db.user.findUnique({ where: { email } });
       if (!user) return;
 
-      // Claims the send atomically, so nobody can flood an inbox.
-      const { count } = await db.user.updateMany({
-        where: {
-          id: user.id,
-          OR: [
-            { resetRequestedAt: { isSet: false } },
-            { resetRequestedAt: null },
-            { resetRequestedAt: { lt: new Date(Date.now() - RESEND_WAIT_MS) } },
-          ],
-        },
-        data: { resetRequestedAt: new Date() },
-      });
-      if (count) await sendPasswordReset(user.email, user.name, createResetToken(user));
+      if (await claimMail(user.id, "resetRequestedAt")) {
+        await sendPasswordReset(user.email, user.name, createMailToken("password-reset", user));
+      }
     } catch (err) {
       console.error("Password reset email failed:", err);
     }
@@ -44,17 +33,18 @@ export const requestPasswordReset = async (formData: FormData) => {
 
 export const resetPassword = async (token: string, formData: FormData) => {
   const invalid = { error: "Bağlantı geçersiz ya da süresi dolmuş. Yeni bir bağlantı isteyin." };
-  const id = resetTokenUserId(String(token));
+  const id = mailTokenUserId(String(token));
   const user = id && (await db.user.findUnique({ where: { id } }));
-  if (!user || !isResetTokenValid(token, user)) return invalid;
+  if (!user || !isMailTokenValid("password-reset", token, user)) return invalid;
 
   const error = passwordError(formData);
   if (error) return { error };
 
   // Matching the old hash keeps the link single-use even if it is submitted twice at once.
   const { count } = await db.user.updateMany({
-    where: { id: user.id, password: user.password },
-    data: { password: await hashPassword(String(formData.get("password"))) },
+    where: { id: user.id, email: user.email, password: user.password },
+    // The link came by email, so using it proves the address too.
+    data: { password: await hashPassword(String(formData.get("password"))), verifyBy: null },
   });
   return count ? { success: true } : invalid;
 };

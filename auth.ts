@@ -1,8 +1,11 @@
 import type { NextAuthConfig } from "next-auth";
 import NextAuth from "next-auth";
+import { after } from "next/server";
 import Credentials from "next-auth/providers/credentials";
 import { db } from "@/lib/db";
+import { mailConfigured } from "@/lib/mailer";
 import { hashPassword, isHashed, verifyPassword } from "@/lib/password";
+import { newVerifyBy, sendVerification } from "@/lib/verification";
 
 const credentialsConfig = Credentials({
   name: "Credentials",
@@ -31,11 +34,13 @@ const credentialsConfig = Credentials({
           password: await hashPassword(password),
           isAdmin: isFirst,
           pending: !isFirst && !settings?.autoApprove,
+          // Without email nobody could verify, so nobody may be deleted for it.
+          verifyBy: !isFirst && mailConfigured() ? newVerifyBy() : null,
         },
       });
 
-      if (result) return result;
-      return null;
+      if (result.verifyBy) after(() => sendVerification(result));
+      return result;
     } else if (user && password && (await verifyPassword(password, user.password))) {
       if (!isHashed(user.password)) {
         await db.user.update({

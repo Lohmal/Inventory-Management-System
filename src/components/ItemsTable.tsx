@@ -281,7 +281,15 @@ const columnVisibility: Record<string, string> = {
   updatedAt: "hidden lg:table-cell",
 };
 
-const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string }) => {
+const ItemsTable = ({
+  items,
+  inventoryId,
+  canEdit,
+}: {
+  items: Item[];
+  inventoryId: string;
+  canEdit: boolean;
+}) => {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
@@ -295,7 +303,10 @@ const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string
     [items]
   );
 
-  const columns = useMemo(() => getColumns(categories), [categories]);
+  const columns = useMemo(
+    () => getColumns(categories).filter((column) => canEdit || column.id !== "actions"),
+    [categories, canEdit]
+  );
 
   const table = useReactTable({
     data: items,
@@ -347,7 +358,7 @@ const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string
             </SelectContent>
           </Select>
         )}
-        <AddItemDialog inventoryId={inventoryId} categories={categories} />
+        {canEdit && <AddItemDialog inventoryId={inventoryId} categories={categories} />}
       </div>
 
       <div className="rounded-lg border bg-card">

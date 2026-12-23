@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import VerifyNotice from "@/components/VerifyNotice";
 import { getAccount } from "@/lib/session";
+import { daysLeft } from "@/lib/verification";
 import { signOut } from "../../../../auth";
 
 export const metadata: Metadata = { title: "Onay bekleniyor" };
@@ -18,6 +20,11 @@ export default async function PendingPage() {
         <span className="break-all font-medium text-foreground">{user.email}</span> adresiyle
         kaydınızı aldık. Bir yönetici onayladığında envanterleri kullanmaya başlayabilirsiniz.
       </p>
+      {user.verifyBy && (
+        <div className="mt-6 rounded-lg bg-signal p-4 text-brand">
+          <VerifyNotice email={user.email} daysLeft={daysLeft(user.verifyBy)} />
+        </div>
+      )}
       <div className="mt-8 flex flex-wrap gap-3">
         <Button asChild>
           {/* A full page load, so the approval is read again */}

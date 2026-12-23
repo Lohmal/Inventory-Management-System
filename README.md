@@ -38,8 +38,7 @@ docker compose logs -f app      # günlükler
 docker compose down             # durdurur, veriler kalır
 ```
 
-Kod değişince aynı `up` komutunu
-yeniden çalıştırın. Uygulama yalnızca bu makineye açıktır; sunucuda önüne HTTPS'li bir ters vekil
+Kod değişince aynı `up` komutunu yeniden çalıştırın. Uygulama yalnızca bu makineye açıktır; sunucuda önüne HTTPS'li bir ters vekil
 (Caddy, Nginx) koyun ve `APP_URL`'yi gerçek adres yapın.
 
 Canlı ortamda aynı değişkenleri barındırma panelinde tanımlayın. `APP_URL` sitenin gerçek adresi
@@ -49,6 +48,15 @@ olmalı, sıfırlama bağlantıları onunla kurulur.
 
 Boş veritabanında açılan ilk hesap yönetici olur. Sonraki kayıtlar bir yöneticinin onayını bekler.
 Yönetici, Yönetim > Kullanıcılar sayfasından otomatik onayı açabilir.
+
+E-posta gönderimi ayarlıysa yeni kayıtlara doğrulama bağlantısı gider. 7 gün içinde doğrulanmayan hesap
+envanterleriyle birlikte silinir; temizlik sunucu açılırken ve her saat çalışır. Yöneticinin onayı
+e-postayı da doğrulanmış sayar.
+
+## Envanter rolleri
+
+Sahip her şeyi yapar. Düzenleyen ürünleri değiştirir, istenirse üyeleri yönetme ve envanteri düzenleme
+izni de alır. Gözlemleyen yalnızca görür. Kurallar `src/lib/inventory-access.ts` içindedir.
 
 ## Eski şifreler
 

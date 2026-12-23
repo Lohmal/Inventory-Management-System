@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { inventoryAccess } from "@/lib/inventory-access";
 import { getCurrentUser } from "@/lib/session";
 import { notFound, redirect } from "next/navigation";
 import AppBar from "@/components/AppBar";
@@ -36,9 +37,9 @@ export default async function InventoryDetailPage({
 
   if (!inventory) notFound();
 
-  const isOwner = inventory.ownerId === user.id;
-  const isMember = inventory.members.some((m) => m.userId === user.id);
-  if (!isOwner && !isMember) notFound();
+  const member = inventory.members.find((m) => m.userId === user.id);
+  const access = inventoryAccess(inventory.ownerId === user.id, member);
+  if (!access.canView) notFound();
 
   const items = inventory.items.map((item) => ({
     ...item,
@@ -63,30 +64,32 @@ export default async function InventoryDetailPage({
               <p className="text-muted-foreground mt-1">{inventory.description}</p>
               <p className="text-sm text-muted-foreground mt-1">
                 Sahibi: {inventory.owner.name}
+                {member && ` · Rolünüz: ${member.role === "EDITOR" ? "Düzenleyen" : "Gözlemleyen"}`}
               </p>
             </div>
             <div className="flex gap-2 shrink-0">
-              {isOwner && (
-                <>
-                  <AddMemberDialog
-                    inventoryId={inventory.id}
-                    members={inventory.members}
-                  />
-                  <CreateInventoryDialog
-                    mode="edit"
-                    inventoryId={inventory.id}
-                    defaultValues={{
-                      name: inventory.name,
-                      description: inventory.description,
-                    }}
-                  />
-                </>
+              {access.canManageMembers && (
+                <AddMemberDialog
+                  inventoryId={inventory.id}
+                  members={inventory.members}
+                  isOwner={access.isOwner}
+                />
+              )}
+              {access.canEditInventory && (
+                <CreateInventoryDialog
+                  mode="edit"
+                  inventoryId={inventory.id}
+                  defaultValues={{
+                    name: inventory.name,
+                    description: inventory.description,
+                  }}
+                />
               )}
             </div>
           </div>
         </div>
 
-        <ItemsTable items={items} inventoryId={inventory.id} />
+        <ItemsTable items={items} inventoryId={inventory.id} canEdit={access.canEditItems} />
       </main>
     </>
   );

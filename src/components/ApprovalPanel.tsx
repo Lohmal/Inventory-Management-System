@@ -9,7 +9,13 @@ import { toast } from "@/hooks/use-toast";
 import ConfirmDelete from "./ConfirmDelete";
 
 type Props = {
-  pendingUsers: { id: string; name: string; email: string }[];
+  pendingUsers: {
+    id: string;
+    name: string;
+    email: string;
+    pending: boolean;
+    daysLeft: number | null;
+  }[];
   autoApprove: boolean;
 };
 
@@ -63,6 +69,14 @@ const ApprovalPanel = ({ pendingUsers, autoApprove }: Props) => {
               <div className="min-w-0">
                 <p className="font-medium">{user.name}</p>
                 <p className="break-all text-sm text-muted-foreground">{user.email}</p>
+                <p className="text-sm text-muted-foreground">
+                  {[
+                    user.pending && "Giriş için onay bekliyor",
+                    user.daysLeft && `E-posta doğrulanmadı, ${user.daysLeft} gün sonra silinir`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
               </div>
               <div className="flex gap-2">
                 <Button
@@ -85,7 +99,7 @@ const ApprovalPanel = ({ pendingUsers, autoApprove }: Props) => {
                     </Button>
                   }
                   title={`${user.name} reddedilsin mi?`}
-                  description="Kayıt silinir. Bu kişi isterse yeniden kaydolabilir."
+                  description="Hesap ve varsa açtığı envanterler silinir. Bu kişi isterse yeniden kaydolabilir."
                   confirmLabel="Reddet"
                   onConfirm={() => rejectUser(user.id)}
                 />

@@ -8,7 +8,7 @@
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --test scripts/password.test.mts scripts/reset-token.test.mts",
+    "test": "node --test scripts/password.test.mts scripts/mail-token.test.mts scripts/inventory-access.test.mts",
     "db:up": "docker compose up -d --wait mongo",
     "db:down": "docker compose stop mongo",
     "db:hash-passwords": "node --env-file=.env scripts/hash-passwords.mts"
