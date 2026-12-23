@@ -28,6 +28,20 @@ npm run dev
 
 Uygulama http://localhost:3001 adresinde açılır. `npm run db:down` veritabanını durdurur, veriler Docker volume'unda kalır.
 
+## Tamamını Docker'da çalıştırma
+
+`.env` hazırken uygulama ve veritabanı birlikte açılır, Node kurulu olması gerekmez:
+
+```bash
+docker compose up -d --build    # http://localhost:3001
+docker compose logs -f app      # günlükler
+docker compose down             # durdurur, veriler kalır
+```
+
+`npm run dev` ile aynı portu kullanır, ikisini aynı anda açmayın. Kod değişince aynı `up` komutunu
+yeniden çalıştırın. Uygulama yalnızca bu makineye açıktır; sunucuda önüne HTTPS'li bir ters vekil
+(Caddy, Nginx) koyun ve `APP_URL`'yi gerçek adres yapın.
+
 Canlı ortamda aynı değişkenleri barındırma panelinde tanımlayın. `APP_URL` sitenin gerçek adresi
 olmalı, sıfırlama bağlantıları onunla kurulur.
 

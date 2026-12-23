@@ -1,9 +1,14 @@
-# Local development only: no authentication, reachable from this machine alone.
 name: ims
+
+x-app-env: &app-env
+  # The replica set calls itself 127.0.0.1, which is wrong inside another container: connect directly.
+  DATABASE_URL: mongodb://mongo:27018/ims?directConnection=true
+
 services:
   mongo:
     image: mongo:8.0
-    # Prisma needs a replica set. Same port inside and out, so its address works on both sides.
+    # No authentication: keep this port on 127.0.0.1.
+    # Prisma needs a replica set. Same port inside and out, so its address works from this machine.
     command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27018"]
     ports:
       - "127.0.0.1:27018:27018"
@@ -23,6 +28,37 @@ services:
       interval: 5s
       timeout: 10s
       retries: 20
+
+  # Creates missing collections and indexes, then exits.
+  db-push:
+    build:
+      context: .
+      target: builder
+    command: ["npx", "prisma", "db", "push", "--skip-generate"]
+    environment: *app-env
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  app:
+    build: .
+    env_file: .env
+    environment:
+      <<: *app-env
+      AUTH_TRUST_HOST: "true"
+    ports:
+      # This machine only. On a server, put a reverse proxy with HTTPS in front.
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      db-push:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/login').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
 
 volumes:
   mongo-data:

@@ -1,0 +1,11 @@
+# .env must never end up inside an image
+.env*
+.git
+.next
+.vscode
+.claude
+node_modules
+*.tsbuildinfo
+Dockerfile
+docker-compose.yml
+README.md

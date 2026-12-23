@@ -9,8 +9,8 @@
     "start": "next start",
     "lint": "next lint",
     "test": "node --test scripts/password.test.mts scripts/reset-token.test.mts",
-    "db:up": "docker compose up -d --wait",
-    "db:down": "docker compose down",
+    "db:up": "docker compose up -d --wait mongo",
+    "db:down": "docker compose stop mongo",
     "db:hash-passwords": "node --env-file=.env scripts/hash-passwords.mts"
   },
   "dependencies": {
