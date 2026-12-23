@@ -33,12 +33,12 @@ Uygulama http://localhost:3001 adresinde açılır. `npm run db:down` veritaban�
 `.env` hazırken uygulama ve veritabanı birlikte açılır, Node kurulu olması gerekmez:
 
 ```bash
-docker compose up -d --build    # http://localhost:3001
+docker compose up -d --build    # http://localhost:3012
 docker compose logs -f app      # günlükler
 docker compose down             # durdurur, veriler kalır
 ```
 
-`npm run dev` ile aynı portu kullanır, ikisini aynı anda açmayın. Kod değişince aynı `up` komutunu
+Kod değişince aynı `up` komutunu
 yeniden çalıştırın. Uygulama yalnızca bu makineye açıktır; sunucuda önüne HTTPS'li bir ters vekil
 (Caddy, Nginx) koyun ve `APP_URL`'yi gerçek adres yapın.
 
