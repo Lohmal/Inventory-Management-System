@@ -35,22 +35,14 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { deleteItem } from "@/actions/inventory";
-import { toast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 import AddItemDialog from "./AddItemDialog";
+import ConfirmDelete from "./ConfirmDelete";
 
 type Item = {
   id: string;
@@ -64,34 +56,6 @@ type Item = {
   createdAt: Date;
   updatedAt: Date;
   inventoryId: string;
-};
-
-const DeleteItemButton = ({ item }: { item: Item }) => {
-  const handleDelete = async () => {
-    const res = await deleteItem(item.id, item.inventoryId);
-    if (res && "error" in res) toast({ title: res.error });
-  };
-
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive h-8 w-8">
-          <Trash2 className="h-3.5 w-3.5" />
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete &quot;{item.name}&quot;?</AlertDialogTitle>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-            Delete
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
 };
 
 const formatPrice = (price: number | null) =>
@@ -112,10 +76,11 @@ const ItemDetailsDialog = ({
         <>
           <DialogHeader>
             <DialogTitle>{item.name}</DialogTitle>
+            <DialogDescription className="whitespace-pre-wrap break-words">
+              {item.description}
+            </DialogDescription>
           </DialogHeader>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
-            <dt className="font-medium text-muted-foreground">Açıklama</dt>
-            <dd className="whitespace-pre-wrap break-words">{item.description}</dd>
             <dt className="font-medium text-muted-foreground">Kategori</dt>
             <dd>
               {item.category ? (
@@ -128,7 +93,7 @@ const ItemDetailsDialog = ({
             </dd>
             <dt className="font-medium text-muted-foreground">Adet</dt>
             <dd>{item.quantity}</dd>
-            <dt className="font-medium text-muted-foreground">Ücret</dt>
+            <dt className="font-medium text-muted-foreground">Fiyat</dt>
             <dd>{formatPrice(item.price)}</dd>
             <dt className="font-medium text-muted-foreground">Ekleyen</dt>
             <dd>{item.createdBy.name}</dd>
@@ -139,9 +104,9 @@ const ItemDetailsDialog = ({
               </>
             )}
             <dt className="font-medium text-muted-foreground">Oluşturulma</dt>
-            <dd>{new Date(item.createdAt).toLocaleString("tr-TR")}</dd>
-            <dt className="font-medium text-muted-foreground">Son Güncelleme</dt>
-            <dd>{new Date(item.updatedAt).toLocaleString("tr-TR")}</dd>
+            <dd>{new Date(item.createdAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</dd>
+            <dt className="font-medium text-muted-foreground">Son güncelleme</dt>
+            <dd>{new Date(item.updatedAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</dd>
           </dl>
         </>
       )}
@@ -152,42 +117,47 @@ const ItemDetailsDialog = ({
 const SortableHeader = ({
   column,
   children,
-  center,
+  end,
 }: {
   column: Column<Item>;
   children: React.ReactNode;
-  center?: boolean;
+  end?: boolean;
 }) => {
   const sorted = column.getIsSorted();
   const Icon = sorted === "asc" ? ArrowUp : sorted === "desc" ? ArrowDown : ArrowUpDown;
   return (
-    <div className={center ? "text-center" : undefined}>
-      <Button variant="ghost" onClick={() => column.toggleSorting(sorted === "asc")}>
-        {children} <Icon className="ml-2 h-3.5 w-3.5" />
+    <div className={end ? "text-right" : undefined}>
+      <Button variant="ghost" className={end ? "-mr-4" : "-ml-4"} onClick={() => column.toggleSorting(sorted === "asc")}>
+        {children} <Icon />
       </Button>
     </div>
   );
 };
 
 const searchFilter: FilterFn<Item> = (row, _columnId, filterValue) => {
-  const q = String(filterValue).toLowerCase();
+  const q = String(filterValue).toLocaleLowerCase("tr");
   const item = row.original;
   return (
-    item.name.toLowerCase().includes(q) ||
-    item.description.toLowerCase().includes(q) ||
-    (item.category ?? "").toLowerCase().includes(q)
+    item.name.toLocaleLowerCase("tr").includes(q) ||
+    item.description.toLocaleLowerCase("tr").includes(q) ||
+    (item.category ?? "").toLocaleLowerCase("tr").includes(q)
   );
 };
 
 const getColumns = (categories: string[]): ColumnDef<Item>[] => [
   {
     accessorKey: "name",
-    header: ({ column }) => <SortableHeader column={column}>Name</SortableHeader>,
-    cell: ({ row }) => <span className="font-medium">{row.getValue("name")}</span>,
+    header: ({ column }) => <SortableHeader column={column}>Ürün</SortableHeader>,
+    // A real button so the details dialog is reachable by keyboard; the row handles the click.
+    cell: ({ row }) => (
+      <button type="button" className="text-left font-medium hover:underline">
+        {row.getValue("name")}
+      </button>
+    ),
   },
   {
     accessorKey: "description",
-    header: "Description",
+    header: "Açıklama",
     cell: ({ row }) => (
       <span className="text-muted-foreground line-clamp-1 max-w-[200px]">
         {row.getValue("description")}
@@ -214,25 +184,25 @@ const getColumns = (categories: string[]): ColumnDef<Item>[] => [
   {
     accessorKey: "quantity",
     header: ({ column }) => (
-      <SortableHeader column={column} center>
+      <SortableHeader column={column} end>
         Adet
       </SortableHeader>
     ),
-    cell: ({ row }) => <div className="text-center">{row.getValue("quantity")}</div>,
+    cell: ({ row }) => <div className="text-right font-semibold tabular-nums">{row.getValue("quantity")}</div>,
   },
   {
     id: "price",
     accessorFn: (row) => row.price ?? undefined,
     header: ({ column }) => (
-      <SortableHeader column={column} center>
-        Ücret
+      <SortableHeader column={column} end>
+        Fiyat
       </SortableHeader>
     ),
     sortUndefined: "last",
     cell: ({ row }) => {
       const price = row.original.price;
       return (
-        <div className="text-center">
+        <div className="text-right tabular-nums">
           {price === null ? <span className="text-muted-foreground">—</span> : formatPrice(price)}
         </div>
       );
@@ -255,10 +225,10 @@ const getColumns = (categories: string[]): ColumnDef<Item>[] => [
   },
   {
     accessorKey: "updatedAt",
-    header: ({ column }) => <SortableHeader column={column}>Son Güncelleme</SortableHeader>,
+    header: ({ column }) => <SortableHeader column={column}>Son güncelleme</SortableHeader>,
     cell: ({ row }) => (
       <span className="text-xs text-muted-foreground">
-        {new Date(row.getValue("updatedAt")).toLocaleDateString("tr-TR")}
+        {new Date(row.getValue("updatedAt")).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}
       </span>
     ),
   },
@@ -267,7 +237,7 @@ const getColumns = (categories: string[]): ColumnDef<Item>[] => [
     cell: ({ row }) => {
       const item = row.original;
       return (
-        <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+        <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           <AddItemDialog
             inventoryId={item.inventoryId}
             mode="edit"
@@ -281,12 +251,35 @@ const getColumns = (categories: string[]): ColumnDef<Item>[] => [
               price: item.price,
             }}
           />
-          <DeleteItemButton item={item} />
+          <ConfirmDelete
+            trigger={
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`${item.name} ürününü sil`}
+                className="h-9 w-9 text-destructive hover:text-destructive"
+              >
+                <Trash2 />
+              </Button>
+            }
+            title={`"${item.name}" silinsin mi?`}
+            description="Bu işlem geri alınamaz."
+            onConfirm={() => deleteItem(item.id, item.inventoryId)}
+          />
         </div>
       );
     },
   },
 ];
+
+// These columns are still readable in the details dialog on small screens.
+const columnVisibility: Record<string, string> = {
+  description: "hidden lg:table-cell",
+  category: "hidden sm:table-cell",
+  price: "hidden sm:table-cell",
+  createdBy: "hidden md:table-cell",
+  updatedAt: "hidden lg:table-cell",
+};
 
 const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string }) => {
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -323,11 +316,12 @@ const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:max-w-xs">
+          <Search className="absolute left-2.5 top-3 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="İsim veya kategori ara..."
+            placeholder="Ürün, açıklama veya kategori ara"
+            aria-label="Ürünlerde ara"
             value={globalFilter}
             onChange={(e) => setGlobalFilter(e.target.value)}
             className="pl-8"
@@ -340,7 +334,7 @@ const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string
               table.getColumn("category")?.setFilterValue(value === "all" ? undefined : value)
             }
           >
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger className="w-[180px]" aria-label="Kategoriye göre filtrele">
               <SelectValue placeholder="Kategori" />
             </SelectTrigger>
             <SelectContent>
@@ -356,13 +350,13 @@ const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string
         <AddItemDialog inventoryId={inventoryId} categories={categories} />
       </div>
 
-      <div className="rounded-md border">
+      <div className="rounded-lg border bg-card">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id}>
                 {hg.headers.map((header) => (
-                  <TableHead key={header.id}>
+                  <TableHead key={header.id} className={cn("max-sm:px-3", columnVisibility[header.column.id])}>
                     {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                   </TableHead>
                 ))}
@@ -378,7 +372,7 @@ const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string
                   onClick={() => setDetailItem(row.original)}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
+                    <TableCell key={cell.id} className={cn("py-2.5 max-sm:px-3", columnVisibility[cell.column.id])}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
@@ -387,7 +381,7 @@ const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string
             ) : (
               <TableRow>
                 <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
-                  No items yet.
+                  {items.length ? "Aramanıza uyan ürün yok." : "Bu envanterde henüz ürün yok."}
                 </TableCell>
               </TableRow>
             )}
@@ -404,7 +398,7 @@ const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string
               value={String(table.getState().pagination.pageSize)}
               onValueChange={(value) => table.setPageSize(Number(value))}
             >
-              <SelectTrigger className="h-8 w-[70px]">
+              <SelectTrigger className="h-9 w-[70px]" aria-label="Sayfa başına kayıt">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -422,10 +416,10 @@ const ItemsTable = ({ items, inventoryId }: { items: Item[]; inventoryId: string
           </span>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
-              Previous
+              Önceki
             </Button>
             <Button variant="outline" size="sm" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
-              Next
+              Sonraki
             </Button>
           </div>
         </div>

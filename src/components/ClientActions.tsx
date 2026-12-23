@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -9,108 +9,66 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import FormInput from "./FormInput";
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "./ui/select";
-import { updateUserRole } from "@/actions/user";
+import { updateUser } from "@/actions/user";
 import { toast } from "../hooks/use-toast";
+import type { User } from "./ClientsData";
+import FormInput from "./FormInput";
+import SubmitButton from "./SubmitButton";
 
-type UserRow = {
-  original: {
-    id: string;
-    name: string;
-    email: string;
-    password: string;
-    isAdmin: boolean;
-    role?: string;
-  };
-};
-
-const ClientActions = ({ row }: { row: UserRow }) => {
-  const data = row.original;
-  const [isAdmin, setIsAdmin] = useState(data?.role);
+const ClientActions = ({ user }: { user: User }) => {
+  const [open, setOpen] = useState(false);
 
   const handleSubmit = async (formData: FormData) => {
-    const role = isAdmin == "admin" ? true : false;
-    const response = await updateUserRole(formData, role, data);
-
-    if ("error" in response) {
-      toast({ title: response.error });
+    const res = await updateUser(formData, user.id);
+    if ("error" in res) {
+      toast({ variant: "destructive", title: res.error });
     } else {
-      toast({ title: "User updated successfully" });
+      toast({ title: "Kullanıcı güncellendi" });
+      setOpen(false);
     }
   };
+
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="outline">Edit User</Button>
+        <Button variant="outline" size="sm">Düzenle</Button>
       </SheetTrigger>
       <SheetContent>
         <SheetHeader>
-          <SheetTitle>Edit User</SheetTitle>
-          <SheetDescription>
-            Make changes to your user here. Click save when you&apos;re done.
-          </SheetDescription>
+          <SheetTitle>Kullanıcıyı düzenle</SheetTitle>
+          <SheetDescription>Yöneticiler tüm kullanıcıları görüp düzenleyebilir.</SheetDescription>
         </SheetHeader>
-        <div className="grid gap-4 py-4">
-          <form action={handleSubmit}>
-            <div className="flex flex-col gap-2 mt-5">
-              <div className="flex flex-col gap-5">
-                <FormInput
-                  type="text"
-                  name="name"
-                  label="Name"
-                  defaultValue={data?.name}
-                />
-                <FormInput
-                  type="email"
-                  name="email"
-                  label="Email"
-                  defaultValue={data?.email}
-                />
-                <FormInput
-                  type="password"
-                  name="password"
-                  label="Password"
-                  defaultValue={data?.password}
-                />
-                <Label
-                  htmlFor="role"
-                  className="mb-2 text-sm font-medium text-gray-700"
-                >
-                  Select Role
-                </Label>
-                <Select onValueChange={(val) => setIsAdmin(val)}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue
-                      placeholder={data?.isAdmin ? "admin" : "user"}
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectLabel>Select a user</SelectLabel>
-                      {["admin", "user"].map((item: string) => (
-                        <SelectItem key={item} value={item}>
-                          {item}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <Button type="submit" className="mt-5">
-              Save changes
-            </Button>
-          </form>
-        </div>
+        <form action={handleSubmit} className="mt-6 flex flex-col gap-5">
+          <FormInput label="Ad soyad" name="name" defaultValue={user.name} required />
+          <FormInput label="E-posta" name="email" type="email" defaultValue={user.email} required />
+          <FormInput
+            label="Yeni şifre"
+            name="password"
+            type="password"
+            placeholder="Değişmeyecekse boş bırakın"
+            autoComplete="new-password"
+          />
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="role">Yetki</Label>
+            <Select name="role" defaultValue={user.isAdmin ? "admin" : "user"}>
+              <SelectTrigger id="role">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="user">Kullanıcı</SelectItem>
+                <SelectItem value="admin">Yönetici</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <SubmitButton>Değişiklikleri kaydet</SubmitButton>
+        </form>
       </SheetContent>
     </Sheet>
   );

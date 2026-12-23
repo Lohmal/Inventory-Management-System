@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# IMS
 
-## Getting Started
+Envanter takip uygulaması: Next.js, Prisma, MongoDB.
 
-First, run the development server:
+## Kurulum
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Node 22.18 veya üstü gerekir ve Docker Desktop açık olmalıdır. `.env` git'e girmez, her bilgisayarda oluşturulur:
+
+```env
+DATABASE_URL="mongodb://127.0.0.1:27018/ims?replicaSet=rs0"
+AUTH_SECRET="rastgele uzun bir değer: openssl rand -base64 32"
+
+# Şifre sıfırlama e-postaları
+APP_URL="http://localhost:3001"
+EMAIL_HOST="smtp.gmail.com"
+EMAIL_PORT="587"
+EMAIL_USER="hesap@gmail.com"
+EMAIL_PASSWORD="Gmail uygulama şifresi"
+EMAIL_FROM="IMS <hesap@gmail.com>"
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+```bash
+npm install
+npm run db:up         # MongoDB'yi Docker'da başlatır
+npx prisma db push    # ilk kurulumda indeksleri oluşturur
+npm run dev
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Uygulama http://localhost:3001 adresinde açılır. `npm run db:down` veritabanını durdurur, veriler Docker volume'unda kalır.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Canlı ortamda aynı değişkenleri barındırma panelinde tanımlayın. `APP_URL` sitenin gerçek adresi
+olmalı, sıfırlama bağlantıları onunla kurulur.
 
-## Learn More
+## Üyelik onayı
 
-To learn more about Next.js, take a look at the following resources:
+Boş veritabanında açılan ilk hesap yönetici olur. Sonraki kayıtlar bir yöneticinin onayını bekler.
+Yönetici, Yönetim > Kullanıcılar sayfasından otomatik onayı açabilir.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Eski şifreler
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Şifreler scrypt ile saklanır. Düz metin kalan eski kayıtlar ilk girişte dönüşür. Hepsini birden
+dönüştürmek için, **yeni sürüm yayına alındıktan sonra** `.env` içindeki `DATABASE_URL` ilgili
+veritabanını gösterirken `npm run db:hash-passwords` çalıştırın.

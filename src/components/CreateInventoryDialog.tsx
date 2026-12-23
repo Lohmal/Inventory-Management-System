@@ -2,18 +2,19 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { createInventory, updateInventory } from "@/actions/inventory";
 import { toast } from "@/hooks/use-toast";
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
+import FormInput from "./FormInput";
+import SubmitButton from "./SubmitButton";
 
 type Props = {
   mode?: "create" | "edit";
@@ -30,9 +31,9 @@ const CreateInventoryDialog = ({ mode = "create", inventoryId, defaultValues }: 
       : await createInventory(formData);
 
     if (res && "error" in res) {
-      toast({ title: res.error });
+      toast({ variant: "destructive", title: res.error });
     } else {
-      toast({ title: mode === "edit" ? "Inventory updated" : "Inventory created" });
+      toast({ title: mode === "edit" ? "Envanter güncellendi" : "Envanter oluşturuldu" });
       setOpen(false);
     }
   };
@@ -42,40 +43,37 @@ const CreateInventoryDialog = ({ mode = "create", inventoryId, defaultValues }: 
       <SheetTrigger asChild>
         {mode === "create" ? (
           <Button>
-            <Plus className="mr-2 h-4 w-4" /> New Inventory
+            <Plus /> Yeni envanter
           </Button>
         ) : (
-          <Button variant="outline" size="sm">Edit</Button>
+          <Button variant="outline" size="sm">
+            <Pencil /> Düzenle
+          </Button>
         )}
       </SheetTrigger>
       <SheetContent>
         <SheetHeader>
-          <SheetTitle>{mode === "edit" ? "Edit Inventory" : "Create Inventory"}</SheetTitle>
+          <SheetTitle>{mode === "edit" ? "Envanteri düzenle" : "Yeni envanter"}</SheetTitle>
+          <SheetDescription>Ürünleri tuttuğunuz yer ya da grup: depo, ofis, atölye.</SheetDescription>
         </SheetHeader>
-        <form action={handleSubmit} className="flex flex-col gap-4 mt-6">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="name">Name</Label>
-            <Input
-              id="name"
-              name="name"
-              placeholder="Inventory name"
-              defaultValue={defaultValues?.name}
-              required
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="description">Description</Label>
-            <Input
-              id="description"
-              name="description"
-              placeholder="Short description"
-              defaultValue={defaultValues?.description}
-              required
-            />
-          </div>
-          <Button type="submit" className="mt-2">
-            {mode === "edit" ? "Save Changes" : "Create"}
-          </Button>
+        <form action={handleSubmit} className="mt-6 flex flex-col gap-5">
+          <FormInput
+            label="Ad"
+            name="name"
+            placeholder="Merkez depo"
+            defaultValue={defaultValues?.name}
+            required
+          />
+          <FormInput
+            label="Açıklama"
+            name="description"
+            placeholder="Zemin kattaki raflar"
+            defaultValue={defaultValues?.description}
+            required
+          />
+          <SubmitButton>
+            {mode === "edit" ? "Değişiklikleri kaydet" : "Envanter oluştur"}
+          </SubmitButton>
         </form>
       </SheetContent>
     </Sheet>

@@ -1,5 +1,5 @@
-import { auth } from "../../../../auth";
 import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/session";
 import { notFound, redirect } from "next/navigation";
 import AppBar from "@/components/AppBar";
 import ItemsTable from "@/components/ItemsTable";
@@ -14,11 +14,10 @@ export default async function InventoryDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const session = await auth();
-  if (!session?.user?.email) redirect("/login");
-
-  const user = await db.user.findUnique({ where: { email: session.user.email } });
+  const user = await getCurrentUser();
   if (!user) redirect("/login");
+  // Prisma throws on anything that is not an ObjectId
+  if (!/^[0-9a-f]{24}$/i.test(id)) notFound();
 
   const inventory = await db.inventory.findUnique({
     where: { id },
@@ -49,21 +48,21 @@ export default async function InventoryDetailPage({
   return (
     <>
       <AppBar />
-      <main className="max-w-7xl mx-auto px-4 py-8">
-        <div className="mb-6">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <div className="mb-8">
           <Link
             href="/"
             className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4 w-fit"
           >
-            <ChevronLeft className="h-4 w-4" /> Back to inventories
+            <ChevronLeft className="h-4 w-4" /> Envanterler
           </Link>
 
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold">{inventory.name}</h1>
+              <h1 className="text-3xl font-bold tracking-tight">{inventory.name}</h1>
               <p className="text-muted-foreground mt-1">{inventory.description}</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Owner: {inventory.owner.name}
+              <p className="text-sm text-muted-foreground mt-1">
+                Sahibi: {inventory.owner.name}
               </p>
             </div>
             <div className="flex gap-2 shrink-0">

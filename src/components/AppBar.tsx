@@ -1,52 +1,69 @@
 import Link from "next/link";
 import React from "react";
-import { auth, signOut } from "../../auth";
+import { signOut } from "../../auth";
+import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/session";
 import { Button } from "@/components/ui/button";
-import { LogsIcon, Settings } from "lucide-react";
+import { LayoutDashboard, LogOut, Settings } from "lucide-react";
+import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
 
 const AppBar = async () => {
-  const session = await auth();
+  const user = await getCurrentUser();
+  const pendingCount = user?.isAdmin ? await db.user.count({ where: { pending: true } }) : 0;
   return (
-    <header className="flex justify-between w-full h-14 lg:h-16 items-center border-b bg-background px-6 sticky top-0 z-50">
-      <Link href="/" className="flex items-center gap-2 font-semibold">
-        <LogsIcon className="h-5 w-5" />
-        <span>IMS</span>
-      </Link>
+    <header className="sticky top-0 z-40 border-b bg-card">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <Logo />
 
-      <div className="flex items-center gap-2">
-        <ThemeToggle />
-        {session?.user ? (
-          <>
-            <Link href="/settings">
-              <Button variant="ghost" size="icon" aria-label="Settings">
-                <Settings className="h-4 w-4" />
+        <div className="flex items-center gap-1">
+          {user ? (
+            <>
+              <span className="mr-2 hidden max-w-48 truncate text-sm text-muted-foreground sm:block">
+                {user.name}
+              </span>
+              {user.isAdmin && (
+                <Button asChild variant="ghost" size="icon" className="relative">
+                  <Link
+                    href={pendingCount ? "/dashboard/clients" : "/dashboard"}
+                    aria-label={pendingCount ? `Yönetim, ${pendingCount} kayıt onay bekliyor` : "Yönetim"}
+                    title={pendingCount ? `${pendingCount} kayıt onay bekliyor` : "Yönetim"}
+                  >
+                    <LayoutDashboard />
+                    {pendingCount > 0 && (
+                      <span className="absolute right-0 top-0 min-w-4 rounded-full bg-signal px-1 text-center text-[11px] font-bold leading-4 text-brand">
+                        {pendingCount}
+                      </span>
+                    )}
+                  </Link>
+                </Button>
+              )}
+              <Button asChild variant="ghost" size="icon">
+                <Link href="/settings" aria-label="Ayarlar" title="Ayarlar">
+                  <Settings />
+                </Link>
               </Button>
-            </Link>
-            <span className="text-sm text-muted-foreground hidden sm:block">
-              {session.user.name}
-            </span>
-            <form
-              action={async () => {
-                "use server";
-                await signOut({ redirectTo: "/" });
-              }}
-            >
-              <Button type="submit" variant="outline" size="sm">
-                Sign Out
+              <ThemeToggle />
+              <form
+                action={async () => {
+                  "use server";
+                  await signOut({ redirectTo: "/" });
+                }}
+              >
+                <Button type="submit" variant="ghost" size="icon" aria-label="Çıkış yap" title="Çıkış yap">
+                  <LogOut />
+                </Button>
+              </form>
+            </>
+          ) : (
+            <>
+              <ThemeToggle />
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/login">Giriş yap</Link>
               </Button>
-            </form>
-          </>
-        ) : (
-          <div className="flex gap-2">
-            <Link href="/signup">
-              <Button variant="outline" size="sm">Sign Up</Button>
-            </Link>
-            <Link href="/login">
-              <Button size="sm">Sign In</Button>
-            </Link>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
     </header>
   );

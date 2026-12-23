@@ -1,25 +1,21 @@
-import { auth } from "../../../auth";
-import { db } from "@/lib/db";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import AppBar from "@/components/AppBar";
 import ProfileSettings from "@/components/ProfileSettings";
+import { getCurrentUser } from "@/lib/session";
+
+export const metadata: Metadata = { title: "Ayarlar" };
 
 export default async function SettingsPage() {
-  const session = await auth();
-  if (!session?.user?.email) redirect("/login");
-
-  const user = await db.user.findUnique({
-    where: { email: session.user.email },
-    select: { id: true, name: true, email: true },
-  });
+  const user = await getCurrentUser();
   if (!user) redirect("/login");
 
   return (
     <>
       <AppBar />
-      <main className="max-w-2xl mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold mb-6">Settings</h1>
-        <ProfileSettings user={user} />
+      <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+        <h1 className="mb-8 text-3xl font-bold tracking-tight">Ayarlar</h1>
+        <ProfileSettings user={{ name: user.name, email: user.email }} />
       </main>
     </>
   );

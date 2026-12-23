@@ -1,93 +1,84 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { updateProfile, deleteAccount } from "@/actions/user";
+import { changePassword } from "@/actions/password";
 import { toast } from "@/hooks/use-toast";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import ConfirmDelete from "./ConfirmDelete";
+import FormInput from "./FormInput";
+import NewPasswordFields from "./NewPasswordFields";
+import SubmitButton from "./SubmitButton";
 
 type Props = {
-  user: { id: string; name: string; email: string };
+  user: { name: string; email: string };
 };
 
 const ProfileSettings = ({ user }: Props) => {
-  const [saving, setSaving] = useState(false);
-
   const handleSave = async (formData: FormData) => {
-    setSaving(true);
     const res = await updateProfile(formData);
-    setSaving(false);
-    if ("error" in res) toast({ title: res.error });
-    else toast({ title: "Profile updated" });
+    if ("error" in res) toast({ variant: "destructive", title: res.error });
+    else toast({ title: "Profil güncellendi" });
   };
 
-  const handleDelete = async () => {
-    await deleteAccount();
+  const handlePassword = async (formData: FormData) => {
+    const res = await changePassword(formData);
+    if ("error" in res) toast({ variant: "destructive", title: res.error });
+    else toast({ title: "Şifreniz değişti" });
   };
 
   return (
     <div className="space-y-8">
-      <section className="rounded-lg border p-6 space-y-4">
-        <div>
-          <h2 className="font-semibold text-lg">Profile</h2>
-          <p className="text-sm text-muted-foreground">Update your name and email address.</p>
-        </div>
-        <form action={handleSave} className="space-y-4">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="name">Name</Label>
-            <Input id="name" name="name" defaultValue={user.name} required />
+      <section className="rounded-lg border bg-card p-6">
+        <h2 className="text-lg font-semibold">Profil</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Adınız, eklediğiniz ürünlerin yanında ekip arkadaşlarınıza görünür.
+        </p>
+        <form action={handleSave} className="mt-6 flex flex-col items-stretch gap-5">
+          <FormInput label="Ad soyad" name="name" defaultValue={user.name} autoComplete="name" required />
+          <FormInput
+            label="E-posta"
+            name="email"
+            type="email"
+            defaultValue={user.email}
+            autoComplete="email"
+            required
+          />
+          <div>
+            <SubmitButton>Değişiklikleri kaydet</SubmitButton>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" name="email" type="email" defaultValue={user.email} required />
-          </div>
-          <Button type="submit" disabled={saving}>
-            {saving ? "Saving..." : "Save Changes"}
-          </Button>
         </form>
       </section>
 
-      <section className="rounded-lg border border-destructive/50 p-6 space-y-4">
-        <div>
-          <h2 className="font-semibold text-lg text-destructive">Danger Zone</h2>
-          <p className="text-sm text-muted-foreground">
-            Deleting your account is permanent. All your owned inventories and items will be removed.
-          </p>
-        </div>
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button variant="destructive">Delete Account</Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This will permanently delete your account, all inventories you own, and all items inside them. This action cannot be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={handleDelete}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              >
-                Yes, delete my account
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+      <section className="rounded-lg border bg-card p-6">
+        <h2 className="text-lg font-semibold">Şifre</h2>
+        <form action={handlePassword} className="mt-6 flex flex-col gap-5">
+          <FormInput
+            label="Mevcut şifre"
+            name="current"
+            type="password"
+            autoComplete="current-password"
+            required
+          />
+          <NewPasswordFields />
+          <div>
+            <SubmitButton>Şifreyi değiştir</SubmitButton>
+          </div>
+        </form>
+      </section>
+
+      <section className="rounded-lg border border-destructive/40 bg-card p-6">
+        <h2 className="text-lg font-semibold">Hesabı sil</h2>
+        <p className="mb-6 mt-1 text-sm text-muted-foreground">
+          Sahibi olduğunuz envanterler ve içindeki ürünler de silinir. Başkalarının envanterlerine
+          eklediğiniz ürünler kalır ve o envanterin sahibine geçer.
+        </p>
+        <ConfirmDelete
+          trigger={<Button variant="destructive">Hesabımı sil</Button>}
+          title="Hesabınız silinsin mi?"
+          description="Hesabınız, envanterleriniz ve içindeki tüm ürünler kalıcı olarak silinir. Bu işlem geri alınamaz."
+          confirmLabel="Hesabımı sil"
+          onConfirm={deleteAccount}
+        />
       </section>
     </div>
   );
